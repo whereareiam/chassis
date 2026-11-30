@@ -147,7 +147,7 @@ public final class ExtensionCommands<S> {
 		return manager.commandBuilder(root)
 				.literal(kind)
 				.literal(name)
-				.commandDescription(TranslatableDescription.of(keys + "description." + name))
+				.commandDescription(TranslatableDescription.of(Message.of(keys + "description." + name)))
 				.meta(CommandantKeys.DEFINITION_ID, kind + "-" + name)
 				.permission(PredicatePermission.<S>of(sender -> permissions.test(sender, permission)));
 	}
