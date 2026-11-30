@@ -19,8 +19,8 @@ with its kind word. For Arbor, whose root is `arbor` and whose word is `module`:
 
 The adapter builds on [Cloud](https://cloud.incendo.org) 2, names each command for
 [Commandant](https://github.com/whereareiam/commandant) 2 and words its answers as
-[Semantica](https://github.com/whereareiam/semantica) messages; the host brings Cloud, Commandant's API (with the
-Adventure it is written in) and Semantica's API, as its platform has them:
+[Semantica](https://github.com/whereareiam/semantica) messages; the host brings Cloud, Commandant's API and Semantica's
+API, as its platform has them:
 
 ```kotlin
 dependencies {

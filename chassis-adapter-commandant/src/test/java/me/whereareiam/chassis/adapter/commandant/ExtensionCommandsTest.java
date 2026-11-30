@@ -113,7 +113,7 @@ class ExtensionCommandsTest {
 		Map<String, String> descriptions = new TreeMap<>();
 		manager.commands().forEach(command -> descriptions.put(
 				command.components().get(2).name(),
-				((TranslatableDescription) command.commandDescription().description()).getKey()
+				((TranslatableDescription) command.commandDescription().description()).getMessage().getKey()
 		));
 
 		assertEquals(Map.of(

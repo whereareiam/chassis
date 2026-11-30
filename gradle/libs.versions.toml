@@ -14,10 +14,9 @@ attache = "dev-940ee5b"
 configura = "2.1.0"
 guice = "7.0.0"
 spring = "7.0.10"
-commandant = "dev-b9903b5"
+# Commandant 2 on Keystone 2 (whereareiam/commandant#19, #20): its development build, until 2.0.0 is released
+commandant = "dev-9ee1661"
 cloud = "2.0.0"
-# Adventure, which Commandant's API (TranslatableDescription) is written in
-adventure = "5.2.0"
 # Semantica 0.2.0's development build (typed values), until 0.2.0 is released
 semantica = "dev-83d5c44"
 annotations = "26.0.1"
@@ -46,7 +45,6 @@ guice = { group = "com.google.inject", name = "guice", version.ref = "guice" }
 spring-context = { group = "org.springframework", name = "spring-context", version.ref = "spring" }
 commandant-api = { group = "me.whereareiam", name = "commandant-api", version.ref = "commandant" }
 cloud-core = { group = "org.incendo", name = "cloud-core", version.ref = "cloud" }
-adventure-api = { group = "net.kyori", name = "adventure-api", version.ref = "adventure" }
 semantica-api = { group = "me.whereareiam.semantica", name = "semantica-api", version.ref = "semantica" }
 annotations = { group = "org.jetbrains", name = "annotations", version.ref = "annotations" }
 
