@@ -131,8 +131,8 @@ See `docs/content/contributing/testing/`.
 - Dependabot groups minor and patch updates into one pull request per ecosystem, and `dependabot-auto-merge.yml` turns on auto-merge for it, so it merges once the checks pass; a major update gets a pull request of its own and waits for review. The merge goes through a GitHub App, because a merge by `GITHUB_TOKEN` would not start the workflows of the push to `dev`; its `MERGE_APP_CLIENT_ID` and `MERGE_APP_PRIVATE_KEY` are Dependabot secrets, since a run Dependabot starts gets no Actions secrets. When the checks gain or rename a job, update the required checks of the ruleset.
 - Label a pull request with exactly one of `feature`, `change`, `bug`, `dependencies`, or with `skip-changelog`; `major` may accompany a category.
 - A run keeps `test-results` as an artifact when a test failed.
-- Development builds are started manually and publish a branch-qualified version. A published GitHub release publishes the Maven artifacts.
-- Entry workflows only select a trigger and call `reusable-verify.yml` and `reusable-publish.yml`; shared steps come from `whereareiam/devops` and `whereareiam/blockops`.
+- Development builds are started manually and publish a branch-qualified version (`dev-a92e014`): to Maven, and as a GitHub pre-release of that name with the changes since the previous pre-release (the release categories of `.github/release-drafter.yml` under a development heading; the steps are devops' `release/notes/compose` and `release/prerelease/create`). The workflow token makes it, so it starts no release workflow and the release draft keeps counting from the last release. A published GitHub release publishes the Maven artifacts.
+- Entry workflows only select a trigger and call `reusable-verify.yml` and `reusable-publish.yml`; shared steps come from `whereareiam/devops`.
 - The Gradle build cache is on. Pull requests only read caches, so `build-cache.yml` compiles the project and its tests on every push to `dev` and writes the Gradle cache; when the checks start running other tasks before their tests, add those tasks to its command.
 
 ### Issues
