@@ -17,8 +17,8 @@ spring = "7.0.10"
 # Commandant 2 on Keystone 2 (whereareiam/commandant#19, #20): its development build, until 2.0.0 is released
 commandant = "dev-9ee1661"
 cloud = "2.0.0"
-# Semantica 0.2.0's development build (typed values), until 0.2.0 is released
-semantica = "dev-83d5c44"
+# Semantica 0.2.0's development build (typed values, the authority), until 0.2.0 is released
+semantica = "dev-acdb74d"
 annotations = "26.0.1"
 
 # platform api
