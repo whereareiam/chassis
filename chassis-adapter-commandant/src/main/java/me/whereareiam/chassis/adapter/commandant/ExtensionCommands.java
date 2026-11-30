@@ -6,22 +6,20 @@ import me.whereareiam.chassis.model.ExtensionDescriptor;
 import me.whereareiam.chassis.model.InstalledExtension;
 import me.whereareiam.commandant.CommandantKeys;
 import me.whereareiam.commandant.model.TranslatableDescription;
-import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.ComponentLike;
+import me.whereareiam.semantica.Message;
 import org.incendo.cloud.Command;
 import org.incendo.cloud.CommandManager;
 import org.incendo.cloud.permission.PredicatePermission;
 import org.incendo.cloud.suggestion.SuggestionProvider;
 import org.jetbrains.annotations.NotNull;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.Executor;
 import java.util.function.BiConsumer;
-import java.util.function.BiFunction;
 import java.util.function.BiPredicate;
 import java.util.function.Supplier;
+import java.util.function.UnaryOperator;
 
 import static org.incendo.cloud.parser.standard.StringParser.stringParser;
 
@@ -40,9 +38,8 @@ import static org.incendo.cloud.parser.standard.StringParser.stringParser;
  * <pre>{@code
  * ExtensionCommands.builder(manager, () -> modules, "arbor", "module")
  *         .permissions((sender, permission) -> sender.hasPermission(permission))
- *         .replies(Sender::sendMessage)
+ *         .replies(messenger::send)
  *         .keys("arbor.module.")
- *         .arguments(TextArgument::of)
  *         .changes(scheduler.async())
  *         .build()
  *         .register();
@@ -54,10 +51,9 @@ import static org.incendo.cloud.parser.standard.StringParser.stringParser;
  * Commandant's definition id {@code <kind>-<name>}, so a host can word, alias or hide it with Commandant's
  * definitions.</p>
  *
- * <p>Every answer is a {@link Component#translatable(String, ComponentLike...) translatable component}: its key is the
- * host's prefix followed by the message, and its arguments are named by the host's
- * {@link Builder#arguments(BiFunction) argument factory}, so the host's translator words it in each sender's
- * language. The host writes these messages in its translations; Chassis ships no wording:</p>
+ * <p>Every answer is a Semantica {@link Message}: its key is the host's prefix followed by the message, and its values
+ * are named and typed, so the host's catalog words it in each sender's language. The host writes these messages in its
+ * translations; Chassis ships no wording:</p>
  *
  * <table>
  *   <caption>Messages and their arguments</caption>
@@ -78,9 +74,10 @@ import static org.incendo.cloud.parser.standard.StringParser.stringParser;
  *   <tr><td>{@code description.list}, {@code description.info}, {@code description.enable}, {@code description.disable}, {@code description.reload}, {@code description.rescan}</td><td></td><td>as each command's description, which Commandant's help shows</td></tr>
  * </table>
  *
- * <p>{@code count} is an {@link Integer}; {@code state} and {@code reason} are translatable components; every other
- * value is text: {@code why} is what the extension waits for, why it failed, or why a change was refused, as Chassis
- * words it; {@code authors} is empty when the descriptor names none.</p>
+ * <p>{@code count} is a number, so a translation may choose a plural form by it; {@code state} and {@code reason} are
+ * messages themselves, translated with the answer ({@code reason} is empty text when there is none); every other value
+ * is text: {@code why} is what the extension waits for, why it failed, or why a change was refused, as Chassis words it;
+ * {@code authors} is empty when the descriptor names none.</p>
  *
  * @param <S> the host's sender
  */
@@ -90,9 +87,8 @@ public final class ExtensionCommands<S> {
 	private final @NotNull String root;
 	private final @NotNull String kind;
 	private final @NotNull BiPredicate<S, String> permissions;
-	private final @NotNull BiConsumer<S, Component> replies;
+	private final @NotNull BiConsumer<S, Message> replies;
 	private final @NotNull String keys;
-	private final @NotNull BiFunction<String, Object, ComponentLike> arguments;
 	private final @NotNull Executor changes;
 
 	private ExtensionCommands(Builder<S> builder) {
@@ -103,7 +99,6 @@ public final class ExtensionCommands<S> {
 		this.permissions = builder.permissions;
 		this.replies = builder.replies;
 		this.keys = builder.keys;
-		this.arguments = builder.arguments;
 		this.changes = builder.changes;
 	}
 
@@ -168,7 +163,7 @@ public final class ExtensionCommands<S> {
 			return;
 		}
 
-		reply(sender, "list.header", argument("count", installed.size()));
+		reply(sender, "list.header", message -> message.with("count", installed.size()));
 		for (InstalledExtension extension : installed) reply(sender, "list.line", described(extension));
 		reply(sender, "list.footer");
 	}
@@ -176,12 +171,12 @@ public final class ExtensionCommands<S> {
 	private void info(S sender, String id) {
 		extensions.get().find(id).ifPresentOrElse(extension -> {
 			ExtensionDescriptor descriptor = extension.getDescriptor();
-			reply(sender, "info", described(extension,
-					argument("name", descriptor == null ? extension.getId() : descriptor.getName()),
-					argument("description", descriptor == null || descriptor.getDescription() == null ? "" : descriptor.getDescription()),
-					argument("authors", descriptor == null ? "" : String.join(", ", descriptor.getAuthors())),
-					argument("jar", extension.getJar().getFileName().toString())));
-		}, () -> reply(sender, "unknown", argument("id", id)));
+			reply(sender, "info", message -> described(extension).apply(message)
+					.with("name", descriptor == null ? extension.getId() : descriptor.getName())
+					.with("description", descriptor == null || descriptor.getDescription() == null ? "" : descriptor.getDescription())
+					.with("authors", descriptor == null ? "" : String.join(", ", descriptor.getAuthors()))
+					.with("jar", extension.getJar().getFileName().toString()));
+		}, () -> reply(sender, "unknown", message -> message.with("id", id)));
 	}
 
 	private void change(S sender, String id, Change change) {
@@ -199,46 +194,43 @@ public final class ExtensionCommands<S> {
 				};
 				reply(sender, message, described(extension));
 			} catch (ExtensionException e) {
-				if (extensions.get().find(id).isEmpty()) reply(sender, "unknown", argument("id", id));
-				else reply(sender, "refused", argument("id", id), argument("why", String.valueOf(e.getMessage())));
+				if (extensions.get().find(id).isEmpty()) reply(sender, "unknown", message -> message.with("id", id));
+				else reply(sender, "refused", message -> message.with("id", id).with("why", String.valueOf(e.getMessage())));
 			}
 		});
 	}
 
 	private void rescan(S sender) {
-		changes.execute(() -> reply(sender, "rescanned", argument("count", extensions.get().rescan().size())));
+		changes.execute(() -> reply(sender, "rescanned", message -> message.with("count", extensions.get().rescan().size())));
 	}
 
-	private ComponentLike[] described(InstalledExtension extension, ComponentLike... more) {
+	// The values every answer about one extension carries.
+	private UnaryOperator<Message> described(InstalledExtension extension) {
 		ExtensionDescriptor descriptor = extension.getDescriptor();
-		List<ComponentLike> described = new ArrayList<>(List.of(
-				argument("id", extension.getId()),
-				argument("version", descriptor == null ? "" : descriptor.getVersion().toString()),
-				argument("state", Component.translatable(keys + "state." + extension.getState().name().toLowerCase(Locale.ROOT))),
-				argument("reason", reason(extension))
-		));
-		described.addAll(List.of(more));
 
-		return described.toArray(ComponentLike[]::new);
+		return message -> reason(extension, message
+				.with("id", extension.getId())
+				.with("version", descriptor == null ? "" : descriptor.getVersion().toString())
+				.with("state", Message.of(keys + "state." + extension.getState().name().toLowerCase(Locale.ROOT))));
 	}
 
-	private Component reason(InstalledExtension extension) {
+	private Message reason(InstalledExtension extension, Message message) {
 		String why = switch (extension.getState()) {
 			case WAITING -> String.join(", ", extension.getWaitingFor());
 			case FAILED -> extension.getFailure() == null ? "" : String.valueOf(extension.getFailure().getMessage());
 			default -> "";
 		};
-		if (why.isEmpty()) return Component.empty();
+		if (why.isEmpty()) return message.with("reason", "");
 
-		return Component.translatable(keys + "reason", argument("why", why));
+		return message.with("reason", Message.of(keys + "reason").with("why", why));
 	}
 
-	private ComponentLike argument(String name, Object value) {
-		return arguments.apply(name, value);
+	private void reply(S sender, String message) {
+		reply(sender, message, UnaryOperator.identity());
 	}
 
-	private void reply(S sender, String message, ComponentLike... values) {
-		replies.accept(sender, Component.translatable(keys + message, values));
+	private void reply(S sender, String message, UnaryOperator<Message> values) {
+		replies.accept(sender, values.apply(Message.of(keys + message)));
 	}
 
 	private enum Change {
@@ -258,9 +250,8 @@ public final class ExtensionCommands<S> {
 		private final String root;
 		private final String kind;
 		private BiPredicate<S, String> permissions = (sender, permission) -> false;
-		private BiConsumer<S, Component> replies = (sender, message) -> {
+		private BiConsumer<S, Message> replies = (sender, message) -> {
 		};
-		private BiFunction<String, Object, ComponentLike> arguments = (name, value) -> value instanceof ComponentLike component ? component : Component.text(String.valueOf(value));
 		private Executor changes = Runnable::run;
 		private String keys;
 
@@ -285,12 +276,13 @@ public final class ExtensionCommands<S> {
 		}
 
 		/**
-		 * Sends an answer to a sender.
+		 * Sends an answer to a sender, such as through the host's Keystone messenger, which words it in the sender's
+		 * language.
 		 *
 		 * @param replies sends it
 		 * @return this builder
 		 */
-		public @NotNull Builder<S> replies(@NotNull BiConsumer<S, Component> replies) {
+		public @NotNull Builder<S> replies(@NotNull BiConsumer<S, Message> replies) {
 			this.replies = replies;
 
 			return this;
@@ -305,21 +297,6 @@ public final class ExtensionCommands<S> {
 		 */
 		public @NotNull Builder<S> keys(@NotNull String keys) {
 			this.keys = keys;
-
-			return this;
-		}
-
-		/**
-		 * Makes a named argument of an answer from its name and its value, such as Semantica's
-		 * {@code TextArgument::of}. A value keeps its type: a count is an {@link Integer}, so a translation may choose a
-		 * plural form by it, and a state or a reason is a translatable {@link Component}. When it is not set, each value
-		 * is an argument by position, in the order the class lists them, a value that is no component as its text.
-		 *
-		 * @param arguments makes an argument from a name and a value
-		 * @return this builder
-		 */
-		public @NotNull Builder<S> arguments(@NotNull BiFunction<String, Object, ComponentLike> arguments) {
-			this.arguments = arguments;
 
 			return this;
 		}

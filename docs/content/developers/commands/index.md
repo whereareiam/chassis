@@ -17,9 +17,10 @@ with its kind word. For Arbor, whose root is `arbor` and whose word is `module`:
 
 ## Dependencies
 
-The adapter builds on [Cloud](https://cloud.incendo.org) 2 and names each command for
-[Commandant](https://github.com/whereareiam/commandant) 2; the host brings Cloud, Commandant's API and Adventure (4.25
-or later, or 5), as its platform has them:
+The adapter builds on [Cloud](https://cloud.incendo.org) 2, names each command for
+[Commandant](https://github.com/whereareiam/commandant) 2 and words its answers as
+[Semantica](https://github.com/whereareiam/semantica) messages; the host brings Cloud, Commandant's API (with the
+Adventure it is written in) and Semantica's API, as its platform has them:
 
 ```kotlin
 dependencies {
@@ -35,9 +36,8 @@ is checked and how an answer reaches the sender:
 ```java
 ExtensionCommands.builder(manager, () -> host, "arbor", "module")
         .permissions((sender, permission) -> sender.hasPermission(permission))
-        .replies((sender, message) -> sender.sendMessage(message))
+        .replies(messenger::send)
         .keys("arbor.module.")
-        .arguments(TextArgument::of)
         .changes(scheduler.async())
         .build()
         .register();
@@ -52,14 +52,11 @@ ExtensionCommands.builder(manager, () -> host, "arbor", "module")
 
 ## Translating the answers
 
-Each answer is a translatable component: the key is the host's prefix followed by the message, such as
-`arbor.module.list.header`, and its values are named arguments. The host's translator, registered in Adventure's
-`GlobalTranslator`, words it in each sender's language.
+Each answer is a Semantica `Message`: the key is the host's prefix followed by the message, such as
+`arbor.module.list.header`, and its values are named and typed. The host sends it through what words its own texts,
+such as its Keystone messenger, in each sender's language.
 
 - **Keys:** `keys(...)` gives the prefix, ending with a dot; it is `<root>.<kind>.` when not set.
-- **Arguments:** `arguments(...)` makes a named argument from a name and a value, such as
-  [Semantica](https://github.com/whereareiam/semantica)'s `TextArgument::of`. Without it, the values are arguments by
-  position, in the order of the table below.
 
 | Message | Arguments | Sent |
 | --- | --- | --- |
@@ -76,8 +73,8 @@ Each answer is a translatable component: the key is the host's prefix followed b
 | `reason` | `why` | as the value of `reason` of a waiting or failed extension; empty otherwise |
 | `description.list`, `description.info`, `description.enable`, `description.disable`, `description.reload`, `description.rescan` | | as each command's description, which Commandant's help shows |
 
-`count` is a number, so a translation may choose a plural form by it. `state` and `reason` are translatable
-components themselves, so they are translated with the answer. `why` is what an extension waits for, why it failed,
+`count` is a number, so a translation may choose a plural form by it. `state` and `reason` are messages themselves,
+so they are translated with the answer; `reason` is empty text when there is none. `why` is what an extension waits for, why it failed,
 or why a change was refused, as Chassis words it.
 
 ### Writing the messages
