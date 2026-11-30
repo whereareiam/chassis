@@ -11,8 +11,10 @@ dependencies {
     compileOnly(libs.cloud.core)
     compileOnly(libs.commandant.api) { isTransitive = false }
     compileOnly(libs.adventure.api)
+    compileOnly(libs.semantica.api)
 
     testImplementation(libs.cloud.core)
     testImplementation(libs.commandant.api) { isTransitive = false }
-    testImplementation(libs.adventure.api.v5)
+    testImplementation(libs.adventure.api)
+    testImplementation(libs.semantica.api)
 }

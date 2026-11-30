@@ -8,12 +8,8 @@ import me.whereareiam.chassis.model.InstalledExtension;
 import me.whereareiam.chassis.model.Version;
 import me.whereareiam.chassis.type.ExtensionState;
 import me.whereareiam.commandant.model.TranslatableDescription;
-import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.ComponentLike;
-import net.kyori.adventure.text.TextComponent;
-import net.kyori.adventure.text.TranslatableComponent;
-import net.kyori.adventure.text.VirtualComponent;
-import net.kyori.adventure.text.VirtualComponentRenderer;
+import me.whereareiam.semantica.Message;
+import me.whereareiam.semantica.Value;
 import org.incendo.cloud.CommandManager;
 import org.incendo.cloud.exception.NoPermissionException;
 import org.incendo.cloud.execution.ExecutionCoordinator;
@@ -53,7 +49,7 @@ class ExtensionCommandsTest {
 
 		assertEquals(List.of(
 				"arbor.module.list.header(count=2)",
-				"arbor.module.list.line(id='monitoring', version='0.1.0', state=arbor.module.state.enabled(), reason=text(''))",
+				"arbor.module.list.line(id='monitoring', version='0.1.0', state=arbor.module.state.enabled(), reason='')",
 				"arbor.module.list.line(id='shop', version='0.1.0', state=arbor.module.state.waiting(), reason=arbor.module.reason(why=''gateway' ^0.2 (not installed)'))",
 				"arbor.module.list.footer()"
 		), answers);
@@ -72,7 +68,7 @@ class ExtensionCommandsTest {
 
 		run(Set.of("arbor.command.module.info"), "arbor module info monitoring");
 
-		assertEquals(List.of("arbor.module.info(id='monitoring', version='0.1.0', state=arbor.module.state.enabled(), reason=text(''), "
+		assertEquals(List.of("arbor.module.info(id='monitoring', version='0.1.0', state=arbor.module.state.enabled(), reason='', "
 				+ "name='monitoring', description='', authors='', jar='monitoring.jar')"), answers);
 	}
 
@@ -86,7 +82,7 @@ class ExtensionCommandsTest {
 
 		assertEquals(List.of("disable monitoring"), changes);
 		assertEquals(List.of(
-				"arbor.module.disabled(id='monitoring', version='0.1.0', state=arbor.module.state.disabled(), reason=text(''))",
+				"arbor.module.disabled(id='monitoring', version='0.1.0', state=arbor.module.state.disabled(), reason='')",
 				"arbor.module.unknown(id='nothing')"
 		), answers);
 	}
@@ -152,7 +148,6 @@ class ExtensionCommandsTest {
 				.permissions(Set::contains)
 				.replies((sender, message) -> answers.add(written(message)))
 				.keys(keys)
-				.arguments((name, value) -> Component.virtual(Void.class, new Named(name, value)))
 				.build()
 				.register();
 
@@ -162,16 +157,19 @@ class ExtensionCommandsTest {
 	}
 
 	/**
-	 * Writes an answer as its key and its named arguments, a text value in quotes, so a count shows as a number.
+	 * Writes an answer as its key and its named values, a text in quotes, so a count shows as a number.
 	 */
-	private static String written(Object value) {
+	private static String written(Message message) {
+		return message.getKey() + message.getValues().entrySet().stream()
+				.map(value -> value.getKey() + "=" + written(value.getValue()))
+				.collect(Collectors.joining(", ", "(", ")"));
+	}
+
+	private static String written(Value value) {
 		return switch (value) {
-			case TranslatableComponent translatable -> translatable.key() + translatable.arguments().stream()
-					.map(argument -> written(argument.value()))
-					.collect(Collectors.joining(", ", "(", ")"));
-			case VirtualComponent virtual when virtual.renderer() instanceof Named named -> named.name() + "=" + written(named.value());
-			case TextComponent text -> "text('" + text.content() + "')";
-			case String text -> "'" + text + "'";
+			case Value.Nested nested -> written(nested.value());
+			case Value.Text text -> "'" + text.value() + "'";
+			case Value.Number number -> String.valueOf(number.value());
 			default -> String.valueOf(value);
 		};
 	}
@@ -232,12 +230,5 @@ class ExtensionCommandsTest {
 				return installed.get(id);
 			}
 		};
-	}
-
-	private record Named(String name, Object value) implements VirtualComponentRenderer<Void> {
-		@Override
-		public @NotNull ComponentLike apply(@NotNull Void context) {
-			return Component.text(String.valueOf(value));
-		}
 	}
 }

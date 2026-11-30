@@ -16,8 +16,10 @@ guice = "7.0.0"
 spring = "7.0.10"
 commandant = "dev-b9903b5"
 cloud = "2.0.0"
-adventure = "4.25.0"
-adventure-v5 = "5.2.0"
+# Adventure, which Commandant's API (TranslatableDescription) is written in
+adventure = "5.2.0"
+# Semantica 0.2.0's development build (typed values), until 0.2.0 is released
+semantica = "dev-83d5c44"
 annotations = "26.0.1"
 
 # platform api
@@ -45,7 +47,7 @@ spring-context = { group = "org.springframework", name = "spring-context", versi
 commandant-api = { group = "me.whereareiam", name = "commandant-api", version.ref = "commandant" }
 cloud-core = { group = "org.incendo", name = "cloud-core", version.ref = "cloud" }
 adventure-api = { group = "net.kyori", name = "adventure-api", version.ref = "adventure" }
-adventure-api-v5 = { group = "net.kyori", name = "adventure-api", version.ref = "adventure-v5" }
+semantica-api = { group = "me.whereareiam.semantica", name = "semantica-api", version.ref = "semantica" }
 annotations = { group = "org.jetbrains", name = "annotations", version.ref = "annotations" }
 
 # platform api
