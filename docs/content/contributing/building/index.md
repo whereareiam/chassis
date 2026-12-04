@@ -21,11 +21,13 @@ The first build downloads Gradle's plugins and the dependencies, including NeoFo
 
 ## Versions
 
-The version of every artifact comes from the `VERSION` environment variable and defaults to `dev`:
+The version of every artifact comes from the `VERSION` environment variable:
 
 ```shell
 VERSION=0.1.0-local ./gradlew build
 ```
+
+Without `VERSION`, the build is a development build of the next release, worked out from git in the form a development build in CI takes: the next patch of the last release tag, the commits since and the commit, such as `0.1.1-dev.3+1a2b3c4`. Like a build from CI, it orders above every earlier release and below the release itself; CI may name a higher next release, from the labels of the merged pull requests, which git does not know.
 
 ## Trying a local build in a host
 

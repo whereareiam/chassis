@@ -2,7 +2,7 @@
 
 # plugins
 shadow = "9.3.0"
-toolkit = "0.3.0"
+toolkit = "0.5.0-dev.14+0534015"
 freefair = "9.5.0"
 moddev = "2.0.148"
 

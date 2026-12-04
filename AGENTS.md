@@ -101,7 +101,7 @@ Not in the repository yet: a platform for BungeeCord. Do not document it as exis
 - `./gradlew :chassis-common:test --tests 'me.whereareiam.chassis.common.ChassisHostTest'`
 - `VERSION=<version> ./gradlew publishToMavenLocal` (to try a build in a host)
 
-The version comes from the `VERSION` environment variable and defaults to `dev`.
+The version comes from the `VERSION` environment variable; without it, toolkit's versioning plugin names a development build of the next release from git, in the form CI gives one (`0.1.1-dev.3+a92e014`).
 
 `build.gradle.kts` activates no git hooks; Chassis has no translations to check, so there is no `.githooks/`.
 
