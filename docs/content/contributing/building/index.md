@@ -39,6 +39,6 @@ A host that lists `mavenLocal()` among its repositories then depends on `me.wher
 
 ## Releases
 
-A published GitHub release verifies the tagged commit and publishes the artifacts to `https://registry.whereareiam.me/maven/packages`. A development build is started by hand from the Actions tab and publishes a version named after the branch and commit, such as `dev-1a2b3c4`, to the registry and as a GitHub pre-release of that name with the changes since the previous pre-release. See `AGENTS.md` in the repository root for release notes and labels.
+A published GitHub release verifies the tagged commit and publishes the artifacts to `https://registry.whereareiam.me/maven/packages`. A development build is started by hand from the Actions tab and publishes the next release with the commits since the last one and its commit, such as `0.2.0-dev.17+1a2b3c4`, which Gradle orders above every earlier release and below the release itself, to the registry and as a GitHub pre-release of that name with the changes since the previous pre-release. See `AGENTS.md` in the repository root for release notes and labels.
 
 See [Modules](../modules/index.md) for how the repository is laid out and [Testing a change](../testing/index.md) for where tests go.
