@@ -14,7 +14,7 @@ pluginManagement {
 
 plugins {
     // Adds the repositories from which the NeoForge platform's build resolves Minecraft and NeoForge.
-    id("net.neoforged.moddev.repositories") version "2.0.148"
+    id("net.neoforged.moddev.repositories") version "2.0.149"
 }
 
 dependencyResolutionManagement {
