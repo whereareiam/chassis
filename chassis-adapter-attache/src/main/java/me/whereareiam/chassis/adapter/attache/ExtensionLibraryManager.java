@@ -3,6 +3,7 @@ package me.whereareiam.chassis.adapter.attache;
 import me.whereareiam.attache.LoggingHelper;
 import me.whereareiam.attache.common.BaseLibraryManager;
 import me.whereareiam.attache.launcher.AttacheLauncher;
+import me.whereareiam.attache.model.LibraryRequest;
 import me.whereareiam.chassis.ExtensionPreparation;
 import org.jetbrains.annotations.NotNull;
 
@@ -21,7 +22,7 @@ final class ExtensionLibraryManager extends BaseLibraryManager {
 	}
 
 	@Override
-	protected void addToClasspath(@NotNull Path file) {
+	protected void addToClasspath(@NotNull LibraryRequest library, @NotNull Path file) {
 		loader.addJar(file);
 	}
 
