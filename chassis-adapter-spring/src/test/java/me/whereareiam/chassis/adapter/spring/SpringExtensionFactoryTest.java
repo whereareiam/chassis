@@ -15,6 +15,7 @@ import org.example.spring.GreetingModule;
 import org.example.spring.HelloWords;
 import org.example.spring.Hidden;
 import org.example.spring.api.Words;
+import org.example.spring.collector.CollectorModule;
 import org.example.spring.user.PlainModule;
 import org.example.spring.user.UserModule;
 import org.jetbrains.annotations.NotNull;
@@ -46,6 +47,7 @@ class SpringExtensionFactoryTest {
 	void startHostContext() {
 		System.clearProperty("chassis.test.spring.greeting");
 		System.clearProperty("chassis.test.spring.user");
+		System.clearProperty("chassis.test.spring.collector");
 		hostContext = new AnnotationConfigApplicationContext();
 		hostContext.registerBean(Clock.class, () -> () -> 42);
 		hostContext.refresh();
@@ -88,6 +90,22 @@ class SpringExtensionFactoryTest {
 
 		assertTrue(LeakCheck.collected(user, Duration.ofSeconds(10)), "the dependent's loader was kept");
 		assertTrue(LeakCheck.collected(greeting, Duration.ofSeconds(10)), "the dependency's loader was kept");
+	}
+
+	@Test
+	void anExtensionsOwnBeansLeaveOutTheBeansItsDependenciesHandIt() throws Exception {
+		greeting();
+		ExtensionJar.of(DESCRIPTOR, """
+				id: collector
+				version: 1.0.0
+				main: org.example.spring.collector.CollectorModule
+				dependencies: [{id: greeting}]
+				""").with(CollectorModule.class).write(folder.resolve("modules/collector.jar"));
+
+		start();
+
+		assertEquals(ExtensionState.ENABLED, state("collector"));
+		assertEquals("collectorWords,chassis.greeting.helloWords | collectorWords", System.getProperty("chassis.test.spring.collector"));
 	}
 
 	@Test

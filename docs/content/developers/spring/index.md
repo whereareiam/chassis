@@ -69,6 +69,7 @@ public class GreetingModule implements ExampleModule {
 | its context, as `ExtensionContext` and as the host's own context type | the context of this load |
 | `Services` | the services as this extension, so what it registers is removed when it stops |
 | `ExtensionDescriptor` | the extension's descriptor |
+| `ExtensionBeans` | the extension's [own beans](#an-extensions-own-beans) |
 | the beans of each enabled dependency whose type, a superclass or an interface lies in a package that dependency [exports](../descriptor/index.md#fields) | the dependency's own instances |
 | every bean of the host's context, through the parent | usable when the extension sees its type through the export layer |
 
@@ -89,6 +90,20 @@ public class UserModule implements ExampleModule {
     }
 }
 ```
+
+## An extension's own beans
+
+Spring injects only beans of the context itself, so the adapter registers a dependency's exported beans in the dependent's context, as the same objects. `getBeansOfType` of a dependent's context therefore returns them beside the dependent's own. A host that gathers what each extension offers, such as the listeners or commands of a type, asks the extension's `ExtensionBeans` instead: it returns the beans of the type in the order `getBeansOfType` does, without those the adapter put there (the dependencies' beans, the context, `Services`, the descriptor and itself).
+
+```java
+import me.whereareiam.chassis.adapter.spring.ExtensionBeans;
+
+ExtensionBeans beans = extensionContext.getBean(ExtensionBeans.class);
+for (Words words : beans.ofType(Words.class).values())   // the extension's own Words, never greeting's
+    registry.add(words);
+```
+
+An extension can inject `ExtensionBeans` too. A dependency's `ExtensionBeans` never reaches its dependents.
 
 ## When an extension stops
 
