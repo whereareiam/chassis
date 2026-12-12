@@ -23,7 +23,7 @@ When changing behavior:
 - `chassis-adapter-guice`
   `GuiceExtensionFactory`: an injector of its own per extension, never a child injector, because Guice puts a child's just-in-time bindings into the parent and the host would keep the extension's class loader. `GuiceExtensionFactoryTest` proves it. Guice is `compileOnly`.
 - `chassis-adapter-spring`
-  `SpringExtensionFactory`: a child context of the host's Spring context per extension, whose configuration is the main class (a `@Configuration`, directly or through a host's annotation), with the extension's context, services and descriptor and the beans of exported types of its enabled dependencies; closed when the extension stops. `spring-context` is `compileOnly`.
+  `SpringExtensionFactory`: a child context of the host's Spring context per extension, whose configuration is the main class (a `@Configuration`, directly or through a host's annotation), with the extension's context, services and descriptor and the beans of exported types of its enabled dependencies; closed when the extension stops. `ExtensionBeans`, a bean of every extension's context, returns its own beans of a type without what the factory put there, from the names it registered. `spring-context` is `compileOnly`.
 - `chassis-adapter-attache`
   `AttacheLibraries`: an `ExtensionPreparation` that reads the Attache descriptor inside an extension's jar and loads its libraries into the extension's own loader through `ExtensionLibraryManager`, an Attache manager per load that Chassis closes when the extension stops. `attache-launcher` is `compileOnly`.
 - `chassis-adapter-commandant`
@@ -65,7 +65,7 @@ Not in the repository yet: a platform for BungeeCord. Do not document it as exis
 
 ### API Surfaces
 
-- `chassis-api` is the public API surface, together with the public types of `chassis-common`, `chassis-adapter-guice`, `chassis-adapter-spring`, `chassis-adapter-attache`, `chassis-adapter-commandant`, the platforms and `chassis-testing` that hosts use (`ExtensionCommands`, `ChassisHost`, `HostOptions`, `ExportLayer`, `SelectionFile`, `GuiceExtensionFactory`, `SpringExtensionFactory`, `AttacheLibraries`, `NeoForgePlatform`, `BukkitPlatform`, `VelocityPlatform`, `ExtensionJar`, `LeakCheck`).
+- `chassis-api` is the public API surface, together with the public types of `chassis-common`, `chassis-adapter-guice`, `chassis-adapter-spring`, `chassis-adapter-attache`, `chassis-adapter-commandant`, the platforms and `chassis-testing` that hosts use (`ExtensionCommands`, `ChassisHost`, `HostOptions`, `ExportLayer`, `SelectionFile`, `GuiceExtensionFactory`, `SpringExtensionFactory`, `ExtensionBeans`, `AttacheLibraries`, `NeoForgePlatform`, `BukkitPlatform`, `VelocityPlatform`, `ExtensionJar`, `LeakCheck`).
 - Public API changes are compatibility-sensitive.
 - Public API code must have complete Javadocs for public classes, interfaces, enums, and public methods.
 
