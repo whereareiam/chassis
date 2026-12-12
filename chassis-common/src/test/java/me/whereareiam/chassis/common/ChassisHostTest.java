@@ -74,6 +74,8 @@ class ChassisHostTest {
 		System.clearProperty("chassis.test.dependent.secretResource");
 		System.clearProperty("chassis.test.peeruser.saw");
 		System.clearProperty("chassis.test.peeruser.internal");
+		System.clearProperty("chassis.test.peeruser.apiResource");
+		System.clearProperty("chassis.test.peeruser.internalResource");
 	}
 
 	@AfterEach
@@ -387,6 +389,31 @@ class ChassisHostTest {
 		assertEquals(ExtensionState.ENABLED, state("peer-user"));
 		assertEquals(PeerApi.NAME + " from test-peer", System.getProperty("chassis.test.peeruser.saw"));
 		assertEquals("false", System.getProperty("chassis.test.peeruser.internal"));
+		peerLoader.close();
+	}
+
+	@Test
+	void anExtensionReadsThePackagesItNamesOfAPeerAsResourcesFromThePeerAndNoOther() throws Exception {
+		URLClassLoader peerLoader = new URLClassLoader("test-peer",
+				new URL[]{ExtensionJar.of("peer.yml", "name: Plugin").with(PeerApi.class, PeerInternal.class).write(folder.resolve("peer.jar")).toUri().toURL()},
+				ClassLoader.getPlatformClassLoader());
+		peers.put("peer", PlatformPeer.builder().id("peer").version("2.1.0").classLoader(peerLoader).build());
+		ExtensionJar.of(DESCRIPTOR, """
+				id: peer-user
+				version: 1.0.0
+				main: org.example.peeruser.PeerUserModule
+				peers:
+				  - id: peer
+				    version: ^2
+				    packages: [org.example.peer]
+				""").with(PeerUserModule.class, PeerApi.class).write(folder.resolve("modules/peer-user.jar"));
+
+		start();
+
+		assertEquals(ExtensionState.ENABLED, state("peer-user"));
+		assertTrue(System.getProperty("chassis.test.peeruser.apiResource").endsWith("/peer.jar!/org/example/peer/PeerApi.class"),
+				System.getProperty("chassis.test.peeruser.apiResource"));
+		assertEquals("none", System.getProperty("chassis.test.peeruser.internalResource"));
 		peerLoader.close();
 	}
 

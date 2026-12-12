@@ -17,6 +17,9 @@ import org.example.spring.Hidden;
 import org.example.spring.api.Words;
 import org.example.spring.collector.CollectorModule;
 import org.example.spring.collector.CollectorWords;
+import org.example.spring.peer.Tool;
+import org.example.spring.tooling.HammerTool;
+import org.example.spring.tooling.ToolingModule;
 import org.example.spring.user.PlainModule;
 import org.example.spring.user.UserModule;
 import org.jetbrains.annotations.NotNull;
@@ -27,9 +30,13 @@ import org.junit.jupiter.api.io.TempDir;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 
 import java.lang.ref.WeakReference;
+import java.net.URL;
+import java.net.URLClassLoader;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -41,6 +48,7 @@ class SpringExtensionFactoryTest {
 	@TempDir
 	Path folder;
 
+	private final Map<String, PlatformPeer> peers = new HashMap<>();
 	private AnnotationConfigApplicationContext hostContext;
 	private ChassisHost<ExtensionContext, Void> host;
 
@@ -49,6 +57,7 @@ class SpringExtensionFactoryTest {
 		System.clearProperty("chassis.test.spring.greeting");
 		System.clearProperty("chassis.test.spring.user");
 		System.clearProperty("chassis.test.spring.collector");
+		System.clearProperty("chassis.test.spring.tooling");
 		hostContext = new AnnotationConfigApplicationContext();
 		hostContext.registerBean(Clock.class, () -> () -> 42);
 		hostContext.refresh();
@@ -110,6 +119,27 @@ class SpringExtensionFactoryTest {
 	}
 
 	@Test
+	void anExtensionScansItsOwnBeanOfATypeAPeerItNamesOffers() throws Exception {
+		Path peerJar = ExtensionJar.of("peer.yml", "name: Tools").with(Tool.class).write(folder.resolve("peer.jar"));
+		try (URLClassLoader peerLoader = new URLClassLoader("test-peer", new URL[]{peerJar.toUri().toURL()}, ClassLoader.getPlatformClassLoader())) {
+			peers.put("tools", PlatformPeer.builder().id("tools").version("1.0.0").classLoader(peerLoader).build());
+			ExtensionJar.of(DESCRIPTOR, """
+					id: tooling
+					version: 1.0.0
+					main: org.example.spring.tooling.ToolingModule
+					peers:
+					  - id: tools
+					    packages: [org.example.spring.peer]
+					""").with(ToolingModule.class, HammerTool.class).write(folder.resolve("modules/tooling.jar"));
+
+			start();
+
+			assertEquals(ExtensionState.ENABLED, state("tooling"));
+			assertEquals("hammer from test-peer", System.getProperty("chassis.test.spring.tooling"));
+		}
+	}
+
+	@Test
 	void aMainClassThatIsNoConfigurationFails() throws Exception {
 		ExtensionJar.of(DESCRIPTOR, """
 				id: plain
@@ -150,7 +180,7 @@ class SpringExtensionFactoryTest {
 
 					@Override
 					public @NotNull Optional<PlatformPeer> peer(@NotNull String id) {
-						return Optional.empty();
+						return Optional.ofNullable(peers.get(id));
 					}
 				})
 				.exportLayer(new ExportLayer(getClass().getClassLoader(), List.of("me.whereareiam.chassis", "org.springframework")))
