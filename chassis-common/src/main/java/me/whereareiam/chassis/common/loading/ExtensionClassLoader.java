@@ -3,18 +3,25 @@ package me.whereareiam.chassis.common.loading;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.io.IOException;
 import java.net.MalformedURLException;
 import java.net.URL;
 import java.net.URLClassLoader;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Enumeration;
 import java.util.List;
+import java.util.function.BiFunction;
 
 /**
  * One extension's class loader: its jar, over the export layer, the exported classes of the extensions it depends on,
  * and the packages it names of the platform's peers. A class is looked for in the export layer first, then in the
  * packages it names of each peer, then in the exported packages of each dependency, then in the jar and the jars a
  * preparation added, so an extension cannot replace a class the host, a peer it names or a dependency provides, and
- * sees of a dependency only what that dependency exports.
+ * sees of a dependency only what that dependency exports. A resource is looked for in the export layer, then in the
+ * exported packages of each dependency, then in the jars, so a dependent reads a class of a dependency's exported package
+ * as a file, as Spring's scanning does, from where the class comes.
  */
 public final class ExtensionClassLoader extends URLClassLoader {
 	static {
@@ -71,7 +78,7 @@ public final class ExtensionClassLoader extends URLClassLoader {
 			// dependency's, as the host's exported packages are the host's: a copy in this jar is never used, so objects
 			// of them pass between the two.
 			if (found == null) found = fromPeers(name);
-			if (found == null) found = fromDependencies(name);
+			if (found == null) found = fromDependencies(name, ExtensionClassLoader::exportedClass);
 			if (found == null) found = ownClass(name);
 			if (found == null) throw new ClassNotFoundException(name);
 
@@ -81,13 +88,47 @@ public final class ExtensionClassLoader extends URLClassLoader {
 		}
 	}
 
+	@Override
+	public @Nullable URL getResource(String name) {
+		URL found = getParent().getResource(name);
+		if (found == null) found = fromDependencies(name, ExtensionClassLoader::exportedResource);
+		if (found == null) found = findResource(name);
+
+		return found;
+	}
+
+	@Override
+	public Enumeration<URL> getResources(String name) throws IOException {
+		List<URL> found = new ArrayList<>(Collections.list(getParent().getResources(name)));
+		for (ExtensionClassLoader dependency : dependencies) found.addAll(dependency.exportedResources(name));
+		found.addAll(Collections.list(findResources(name)));
+
+		return Collections.enumeration(found);
+	}
+
+	// A resource of an exported package of this jar, or of what a dependency exports, directly or through its own.
+	private @Nullable URL exportedResource(String name) {
+		URL own = exports(name) ? findResource(name) : null;
+		if (own != null) return own;
+
+		return fromDependencies(name, ExtensionClassLoader::exportedResource);
+	}
+
+	private List<URL> exportedResources(String name) throws IOException {
+		List<URL> found = new ArrayList<>();
+		if (exports(name)) found.addAll(Collections.list(findResources(name)));
+		for (ExtensionClassLoader dependency : dependencies) found.addAll(dependency.exportedResources(name));
+
+		return found;
+	}
+
 	// A class of an exported package of this jar, or of what a dependency exports, directly or through its own.
 	private @Nullable Class<?> exportedClass(String name) {
 		synchronized (getClassLoadingLock(name)) {
 			Class<?> own = exports(name) ? ownClass(name) : null;
 			if (own != null) return own;
 
-			return fromDependencies(name);
+			return fromDependencies(name, ExtensionClassLoader::exportedClass);
 		}
 	}
 
@@ -101,9 +142,9 @@ public final class ExtensionClassLoader extends URLClassLoader {
 		}
 	}
 
-	private @Nullable Class<?> fromDependencies(String name) {
+	private <T> @Nullable T fromDependencies(String name, BiFunction<ExtensionClassLoader, String, @Nullable T> exported) {
 		for (ExtensionClassLoader dependency : dependencies) {
-			Class<?> found = dependency.exportedClass(name);
+			T found = exported.apply(dependency, name);
 			if (found != null) return found;
 		}
 
@@ -156,9 +197,11 @@ public final class ExtensionClassLoader extends URLClassLoader {
 		}
 	}
 
+	// Whether a class name or a resource path lies in a package this jar exports.
 	private boolean exports(String name) {
+		String dotted = name.replace('/', '.');
 		for (String prefix : exports)
-			if (name.startsWith(prefix)) return true;
+			if (dotted.startsWith(prefix)) return true;
 
 		return false;
 	}

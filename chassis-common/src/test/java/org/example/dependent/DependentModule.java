@@ -6,6 +6,8 @@ import me.whereareiam.chassis.common.TestModule;
 import me.whereareiam.chassis.service.ServiceKey;
 import org.example.greeting.Shared;
 
+import java.net.URL;
+
 public final class DependentModule implements TestModule {
 	@Override
 	public void enable(ExtensionContext context) {
@@ -18,6 +20,8 @@ public final class DependentModule implements TestModule {
 		System.setProperty("chassis.test.dependent.secret", String.valueOf(visible("org.example.secret.Secret")));
 		System.setProperty("chassis.test.dependent.library", String.valueOf(visible("org.example.library.LibraryText")));
 		System.setProperty("chassis.test.dependent.sharedFrom", loaderOf("org.example.greeting.Shared"));
+		System.setProperty("chassis.test.dependent.sharedResource", resource("org/example/greeting/Shared.class"));
+		System.setProperty("chassis.test.dependent.secretResource", resource("org/example/secret/Secret.class"));
 	}
 
 	private String loaderOf(String name) {
@@ -26,6 +30,12 @@ public final class DependentModule implements TestModule {
 		} catch (ClassNotFoundException e) {
 			return "none";
 		}
+	}
+
+	private String resource(String name) {
+		URL found = getClass().getClassLoader().getResource(name);
+
+		return found == null ? "none" : found.toString();
 	}
 
 	private boolean visible(String name) {
