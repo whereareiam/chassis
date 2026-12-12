@@ -70,6 +70,8 @@ class ChassisHostTest {
 		System.clearProperty("chassis.test.dependent.secret");
 		System.clearProperty("chassis.test.dependent.library");
 		System.clearProperty("chassis.test.dependent.sharedFrom");
+		System.clearProperty("chassis.test.dependent.sharedResource");
+		System.clearProperty("chassis.test.dependent.secretResource");
 		System.clearProperty("chassis.test.peeruser.saw");
 		System.clearProperty("chassis.test.peeruser.internal");
 	}
@@ -170,6 +172,21 @@ class ChassisHostTest {
 
 		assertEquals(ExtensionState.ENABLED, state("dependent"));
 		assertEquals("chassis-extension:greeting", System.getProperty("chassis.test.dependent.sharedFrom"));
+		assertTrue(System.getProperty("chassis.test.dependent.sharedResource").endsWith("greeting.jar!/org/example/greeting/Shared.class"),
+				System.getProperty("chassis.test.dependent.sharedResource"));
+	}
+
+	@Test
+	void aDependentReadsTheExportedClassesOfItsDependencyAsResourcesAndNoOther() throws Exception {
+		greeting();
+		dependent("^1");
+
+		start();
+
+		assertEquals(ExtensionState.ENABLED, state("dependent"));
+		assertTrue(System.getProperty("chassis.test.dependent.sharedResource").endsWith("greeting.jar!/org/example/greeting/Shared.class"),
+				System.getProperty("chassis.test.dependent.sharedResource"));
+		assertEquals("none", System.getProperty("chassis.test.dependent.secretResource"));
 	}
 
 	@Test

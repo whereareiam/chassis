@@ -16,6 +16,7 @@ import org.example.spring.HelloWords;
 import org.example.spring.Hidden;
 import org.example.spring.api.Words;
 import org.example.spring.collector.CollectorModule;
+import org.example.spring.collector.CollectorWords;
 import org.example.spring.user.PlainModule;
 import org.example.spring.user.UserModule;
 import org.jetbrains.annotations.NotNull;
@@ -93,14 +94,14 @@ class SpringExtensionFactoryTest {
 	}
 
 	@Test
-	void anExtensionsOwnBeansLeaveOutTheBeansItsDependenciesHandIt() throws Exception {
+	void anExtensionScansItsOwnBeanOfATypeItsDependencyExportsAndItsOwnBeansLeaveOutTheDependencys() throws Exception {
 		greeting();
 		ExtensionJar.of(DESCRIPTOR, """
 				id: collector
 				version: 1.0.0
 				main: org.example.spring.collector.CollectorModule
 				dependencies: [{id: greeting}]
-				""").with(CollectorModule.class).write(folder.resolve("modules/collector.jar"));
+				""").with(CollectorModule.class, CollectorWords.class).write(folder.resolve("modules/collector.jar"));
 
 		start();
 

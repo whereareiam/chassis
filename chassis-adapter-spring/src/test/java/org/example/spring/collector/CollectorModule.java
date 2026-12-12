@@ -2,16 +2,15 @@ package org.example.spring.collector;
 
 import me.whereareiam.chassis.ExtensionContext;
 import me.whereareiam.chassis.adapter.spring.ExtensionBeans;
+import me.whereareiam.chassis.adapter.spring.HostPlugin;
 import me.whereareiam.chassis.adapter.spring.SpringModule;
 import org.example.spring.api.Words;
 import org.springframework.context.ApplicationContext;
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Configuration;
 
 /**
- * A dependent of the greeting extension with a bean of its own of the type greeting exports.
+ * A dependent of the greeting extension that scans a bean of its own of the type greeting exports.
  */
-@Configuration
+@HostPlugin
 public class CollectorModule implements SpringModule {
 	private final ApplicationContext context;
 	private final ExtensionBeans beans;
@@ -19,11 +18,6 @@ public class CollectorModule implements SpringModule {
 	public CollectorModule(ApplicationContext context, ExtensionBeans beans) {
 		this.context = context;
 		this.beans = beans;
-	}
-
-	@Bean
-	public Words collectorWords() {
-		return () -> "hello from collector";
 	}
 
 	@Override

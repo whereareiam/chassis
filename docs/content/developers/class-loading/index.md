@@ -55,6 +55,16 @@ import org.example.greeting.api.Shared;
 String greeting = Shared.GREETING;
 ```
 
+A resource of an exported package, such as the class file itself, comes from the dependency too: the loader looks for a resource in the export layer, then in the packages its dependencies export, then in its own jars. Libraries that read classes as files see the same class the loader gives. Spring's component scan, for one, reads the interfaces of a scanned class, so a dependent can scan a bean that implements an interface its dependency exports:
+
+```java
+// In "dependent", scanned by Spring:
+@Component
+public class DependentWords implements org.example.greeting.api.Words {
+    ...
+}
+```
+
 Nothing else of the dependency is visible. An exported package may lie in a jar a preparation added for it, such as a library it shares with its dependents; its other libraries stay its own. An extension that exports nothing gives its dependents no classes; they can still use the services it registers under types the host exports. Keep what dependents compile against in packages of its own, such as an `api` package, and export those.
 
 Because the export layer comes first, an extension cannot replace a class the host exports. A jar that bundles its own copy of an exported library gets the host's copy at runtime, and a class of the extension that lies in an exported package is taken from the host. The same holds for the packages a dependency exports: they come before the extension's own jar, so objects of them pass between the two. Keep extensions in packages of their own.
