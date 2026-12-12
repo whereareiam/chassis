@@ -55,7 +55,7 @@ import org.example.greeting.api.Shared;
 String greeting = Shared.GREETING;
 ```
 
-A resource of an exported package, such as the class file itself, comes from the dependency too: the loader looks for a resource in the export layer, then in the packages its dependencies export, then in its own jars. Libraries that read classes as files see the same class the loader gives. Spring's component scan, for one, reads the interfaces of a scanned class, so a dependent can scan a bean that implements an interface its dependency exports:
+A resource of an exported package, such as the class file itself, comes from the dependency too: the loader looks for a resource in the same order as for a class, the [packages it names of peers](#packages-of-peers) included. Libraries that read classes as files see the same class the loader gives. Spring's component scan, for one, reads the interfaces of a scanned class, so a dependent can scan a bean that implements an interface its dependency exports:
 
 ```java
 // In "dependent", scanned by Spring:
@@ -140,6 +140,7 @@ LuckPerms luckPerms = LuckPermsProvider.get();
 ```
 
 - Those packages come from the peer's own class loader whenever the peer is loaded, optional peers included, and before the extension's own jar: the extension uses the very classes the peer uses, so objects pass between them, even when it bundles a copy of the API.
+- A resource of those packages, such as a class file, comes from the peer as well, so an extension can let Spring scan a bean that implements a peer's interface.
 - Nothing else of the peer is visible: not its other packages and not the libraries it shades, so an extension never binds to a peer's internals by accident.
 - An entry without `packages` only makes the extension wait for the peer.
 

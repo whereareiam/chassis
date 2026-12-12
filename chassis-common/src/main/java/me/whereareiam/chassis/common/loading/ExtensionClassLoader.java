@@ -19,9 +19,8 @@ import java.util.function.BiFunction;
  * and the packages it names of the platform's peers. A class is looked for in the export layer first, then in the
  * packages it names of each peer, then in the exported packages of each dependency, then in the jar and the jars a
  * preparation added, so an extension cannot replace a class the host, a peer it names or a dependency provides, and
- * sees of a dependency only what that dependency exports. A resource is looked for in the export layer, then in the
- * exported packages of each dependency, then in the jars, so a dependent reads a class of a dependency's exported package
- * as a file, as Spring's scanning does, from where the class comes.
+ * sees of a dependency only what that dependency exports. A resource is looked for in the same order, so a class read as
+ * a file, as Spring's scanning does, comes from where the class comes.
  */
 public final class ExtensionClassLoader extends URLClassLoader {
 	static {
@@ -91,6 +90,7 @@ public final class ExtensionClassLoader extends URLClassLoader {
 	@Override
 	public @Nullable URL getResource(String name) {
 		URL found = getParent().getResource(name);
+		if (found == null) found = peerResource(name);
 		if (found == null) found = fromDependencies(name, ExtensionClassLoader::exportedResource);
 		if (found == null) found = findResource(name);
 
@@ -100,10 +100,23 @@ public final class ExtensionClassLoader extends URLClassLoader {
 	@Override
 	public Enumeration<URL> getResources(String name) throws IOException {
 		List<URL> found = new ArrayList<>(Collections.list(getParent().getResources(name)));
+		for (PeerPackages peer : peers)
+			if (peer.names(name)) found.addAll(Collections.list(peer.loader().getResources(name)));
 		for (ExtensionClassLoader dependency : dependencies) found.addAll(dependency.exportedResources(name));
 		found.addAll(Collections.list(findResources(name)));
 
 		return Collections.enumeration(found);
+	}
+
+	private @Nullable URL peerResource(String name) {
+		for (PeerPackages peer : peers) {
+			if (!peer.names(name)) continue;
+
+			URL found = peer.loader().getResource(name);
+			if (found != null) return found;
+		}
+
+		return null;
 	}
 
 	// A resource of an exported package of this jar, or of what a dependency exports, directly or through its own.
@@ -189,9 +202,11 @@ public final class ExtensionClassLoader extends URLClassLoader {
 			packages = packages.stream().map(name -> name.endsWith(".") ? name : name + ".").toList();
 		}
 
-		private boolean names(String className) {
+		// Whether a class name or a resource path lies in one of the packages.
+		private boolean names(String name) {
+			String dotted = name.replace('/', '.');
 			for (String prefix : packages)
-				if (className.startsWith(prefix)) return true;
+				if (dotted.startsWith(prefix)) return true;
 
 			return false;
 		}
