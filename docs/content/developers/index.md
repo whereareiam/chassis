@@ -115,7 +115,7 @@ public final class ExampleHost {
 | `kind` | The host's word for its extensions. It appears in log messages and in the selection file, and it names the host as the owner of the services it registers. |
 | `folder` | Where the extension jars lie. Chassis creates it when it is missing and reads every `.jar` directly in it, in the order of their file names. |
 | `descriptorFile` | The descriptor's path inside a jar. See [Descriptor](./descriptor/index.md). |
-| `dataFolder` | The folder that holds each extension's own folder, `<dataFolder>/<id>`. |
+| `dataFolder` | The folder that holds each extension's own folder, `<dataFolder>/<id>`. Chassis does not create an extension's folder: it may be read only, and an extension that writes creates it. |
 | `selectionFile` | The file that keeps which extensions an administrator turned off. See [Selection file](./selection/index.md). |
 | `hostVersion` | The version of the host's API, which a descriptor's `host` range must accept. |
 | `offer(name, version)` | Something the host offers for descriptors' `requires`; call it once per offer. |

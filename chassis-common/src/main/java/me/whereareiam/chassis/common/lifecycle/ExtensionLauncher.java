@@ -17,7 +17,6 @@ import me.whereareiam.chassis.platform.PlatformPeer;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -68,7 +67,8 @@ public final class ExtensionLauncher<C extends ExtensionContext, F> {
 			prepared = settings.preparation().prepare(new PreparedLoader(descriptor, loaded, loader));
 			Class<?> main = mainClass(descriptor, loader);
 
-			Path dataFolder = Files.createDirectories(settings.dataFolder().resolve(id));
+			// Named, not made: an extension that only reads finds what is there, so a host may keep its folders read only.
+			Path dataFolder = settings.dataFolder().resolve(id);
 			base = new LoadedContext(descriptor, dataFolder, settings.loggers().apply(id), registry);
 			Extension<C> instance = enabled(main, base, fields);
 			logger.log(System.Logger.Level.DEBUG, "Enabled the " + settings.kind() + " " + id + " " + descriptor.getVersion());

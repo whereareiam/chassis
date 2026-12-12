@@ -19,8 +19,10 @@ public interface ExtensionContext {
 	@NotNull ExtensionDescriptor descriptor();
 
 	/**
-	 * Returns the extension's own folder for its files, {@code <host's data folder>/<id>}. The host creates it before
-	 * {@link Extension#enable(ExtensionContext)}; it is kept across loads.
+	 * Returns the extension's own folder for its files, {@code <host's data folder>/<id>}. The host names it and does
+	 * not create it, so a host may keep it read only (a mounted configuration) and an extension that only reads
+	 * finds what is there or nothing. An extension that writes creates the folder itself
+	 * ({@link java.nio.file.Files#createDirectories}). What is in it is kept across loads.
 	 *
 	 * @return the extension's data folder
 	 */

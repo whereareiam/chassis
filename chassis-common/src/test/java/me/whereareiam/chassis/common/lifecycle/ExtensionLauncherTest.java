@@ -125,7 +125,8 @@ class ExtensionLauncherTest {
 		Path jar = ExtensionJar.of("test-module.yml", "").with(GreetingModule.class, Shared.class).write(folder.resolve("greeting.jar"));
 
 		ExtensionLauncher.Running<ExtensionContext> running = launcher.start(jar, descriptor("greeting", GreetingModule.class), null, List.of());
-		assertTrue(Files.isDirectory(folder.resolve("data/greeting")));
+		assertEquals(folder.resolve("data/greeting"), running.context().dataFolder());
+		assertFalse(Files.exists(folder.resolve("data/greeting")), "the launcher made the folder; an extension that writes makes it");
 		assertTrue(registry.as("host").find(ServiceKey.of(Greeting.class)).isPresent());
 
 		launcher.stop("greeting", running);

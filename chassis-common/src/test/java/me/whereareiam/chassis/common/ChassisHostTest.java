@@ -92,6 +92,22 @@ class ChassisHostTest {
 	}
 
 	@Test
+	void anExtensionStartsWithoutItsFolderBeingMadeSoTheHostsFoldersMayBeReadOnly() throws Exception {
+		greeting();
+		Files.createDirectories(folder.resolve("data"));
+		folder.resolve("data").toFile().setWritable(false);
+
+		try {
+			start();
+
+			assertEquals(ExtensionState.ENABLED, state("greeting"));
+			assertFalse(Files.exists(folder.resolve("data/greeting")), "Chassis made the extension's folder");
+		} finally {
+			folder.resolve("data").toFile().setWritable(true);
+		}
+	}
+
+	@Test
 	void anExtensionSeesTheExportsAndNothingElseOfTheHost() throws Exception {
 		greeting();
 		dependent("^1");
