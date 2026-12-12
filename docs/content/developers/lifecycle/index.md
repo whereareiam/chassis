@@ -32,7 +32,7 @@ For each extension it starts, Chassis:
 2. makes its class loader over the export layer and the loaders of its enabled dependencies;
 3. runs the host's [preparation](../class-loading/index.md#preparing-a-loader) on that loader;
 4. loads the main class and checks that it implements the host's kind;
-5. creates the data folder `<dataFolder>/<id>`, which is kept across loads;
+5. names the data folder `<dataFolder>/<id>`, without creating it: an extension that writes there creates it, and what it holds is kept across loads;
 6. makes the context of this load: the base context, through the host's `ContextFactory`;
 7. makes the instance through the host's `ExtensionFactory`;
 8. calls `enable(context)`.
