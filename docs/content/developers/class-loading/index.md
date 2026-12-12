@@ -33,15 +33,9 @@ Leave everything else out. A library the host uses internally stays invisible to
 An extension's loader looks for a class in this order:
 
 1. the export layer: the JDK and the exported packages;
-<<<<<<< HEAD
-2. the [packages it names of the platform's peers](#packages-of-peers), from each peer's own class loader;
-3. the extension's own jar, then the jars a preparation added;
-4. the packages the extensions it depends on export, and those that their own dependencies export in turn.
-=======
 2. the [packages it names of the platform's peers](#packages-of-peers), from each peer's own class loader;
 3. the packages the extensions it depends on export, and those that their own dependencies export in turn;
 4. the extension's own jar, then the jars a preparation added.
->>>>>>> 33004c3 (feat(adapter): extensions load their Attache groups when they need them)
 
 The third step covers every dependency that is enabled when the extension starts, optional dependencies included. A dependency names the packages its dependents see under `exports` in its [descriptor](../descriptor/index.md), each with its subpackages:
 
