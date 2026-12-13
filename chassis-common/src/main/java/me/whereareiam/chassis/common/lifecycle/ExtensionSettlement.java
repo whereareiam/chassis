@@ -2,6 +2,7 @@ package me.whereareiam.chassis.common.lifecycle;
 
 import lombok.RequiredArgsConstructor;
 import me.whereareiam.chassis.ExtensionContext;
+import me.whereareiam.chassis.common.discovery.ExtensionDiscovery;
 import me.whereareiam.chassis.common.loading.ExtensionClassLoader;
 import me.whereareiam.chassis.common.resolution.DependencyResolver;
 import me.whereareiam.chassis.exception.ExtensionException;
@@ -10,6 +11,7 @@ import me.whereareiam.chassis.type.ExtensionState;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -34,6 +36,61 @@ public final class ExtensionSettlement<C extends ExtensionContext, F> {
 	public void settle() {
 		boolean progressed = true;
 		while (progressed) progressed = settleOnce();
+	}
+
+	/**
+	 * Prepares found extensions as their starts would, in the order of their dependencies, and starts none; each is
+	 * prepared on the loaders its dependencies were prepared on, and all are closed again at the end.
+	 *
+	 * @param found the extensions of the folder
+	 * @throws ExtensionException when one cannot be read, its dependencies cannot be met, or it cannot be prepared
+	 */
+	public void prepare(@NotNull List<ExtensionDiscovery.Found<F>> found) throws ExtensionException {
+		Map<String, ExtensionDiscovery.Found<F>> byId = new LinkedHashMap<>();
+		for (ExtensionDiscovery.Found<F> extension : found) {
+			if (extension.failure() != null) throw extension.failure();
+			byId.put(extension.descriptor().getId(), extension);
+		}
+		Map<String, ExtensionDescriptor> candidates = new LinkedHashMap<>();
+		byId.forEach((id, extension) -> candidates.put(id, extension.descriptor()));
+
+		DependencyResolver.Resolution resolution = resolver.resolve(candidates, Map.of(), Map.of());
+		for (Map.Entry<String, String> failed : resolution.failed().entrySet())
+			throw new ExtensionException(failed.getKey(), "'" + failed.getKey() + "' cannot be prepared: " + failed.getValue());
+		for (Map.Entry<String, List<String>> waiting : resolution.waiting().entrySet())
+			throw new ExtensionException(waiting.getKey(), "'" + waiting.getKey() + "' cannot be prepared without " + waiting.getValue());
+
+		prepareInOrder(resolution.order(), byId);
+	}
+
+	private void prepareInOrder(List<String> order, Map<String, ExtensionDiscovery.Found<F>> byId) throws ExtensionException {
+		Map<String, ExtensionLauncher.Loaded> prepared = new LinkedHashMap<>();
+		try {
+			for (String id : order) {
+				ExtensionDescriptor descriptor = byId.get(id).descriptor();
+				List<ExtensionClassLoader> dependencies = new ArrayList<>();
+				for (ExtensionDescriptor.Dependency dependency : descriptor.getDependencies()) {
+					ExtensionLauncher.Loaded loaded = prepared.get(dependency.getId());
+					if (loaded != null) dependencies.add(loaded.loader());
+				}
+				prepared.put(id, launcher.prepare(byId.get(id).jar(), descriptor, dependencies));
+			}
+		} catch (ExtensionException failure) {
+			closeAll(failure, prepared);
+			throw failure;
+		}
+
+		Throwable closing = closeAll(null, prepared);
+		if (closing != null)
+			throw new ExtensionException(order.getLast(), "The prepared extensions did not close: " + closing, closing);
+	}
+
+	// Dependents first, as they were prepared on their dependencies' loaders.
+	private static Throwable closeAll(Throwable failure, Map<String, ExtensionLauncher.Loaded> prepared) {
+		List<AutoCloseable> closing = new ArrayList<>(prepared.values());
+		Collections.reverse(closing);
+
+		return LoadCleanup.closeAll(failure, closing.toArray(AutoCloseable[]::new));
 	}
 
 	private boolean settleOnce() {

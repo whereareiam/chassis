@@ -66,6 +66,7 @@ public final class ChassisHost<C extends ExtensionContext, F> implements Extensi
 	private final @NotNull ExtensionEntries<C, F> entries;
 	private final @NotNull ExtensionSettlement<C, F> settlement;
 	private final @NotNull ExtensionControl<C, F> control;
+	private final @NotNull ExtensionDiscovery<F> discovery;
 
 	/**
 	 * Makes the host's extensions; nothing is read until {@link #start()}.
@@ -125,6 +126,7 @@ public final class ChassisHost<C extends ExtensionContext, F> implements Extensi
 		ExtensionDiscovery<F> discovery = new ExtensionDiscovery<>(options.getFolder(), options.getDescriptorFile(), fields);
 		this.settlement = new ExtensionSettlement<>(entries, resolver, launcher);
 		this.control = new ExtensionControl<>(entries, discovery, launcher, settlement, events);
+		this.discovery = discovery;
 	}
 
 	private static ExtensionLauncher.Settings settings(HostOptions options, Class<?> kind) {
@@ -165,6 +167,20 @@ public final class ChassisHost<C extends ExtensionContext, F> implements Extensi
 	public synchronized void start() throws IOException {
 		control.install(selection.disabled());
 		settlement.settle();
+	}
+
+	/**
+	 * Prepares every extension of the folder as its start would, in the order of their dependencies, and starts none:
+	 * each jar is transformed, given the class loader its start gives it and handed to the host's preparation, then
+	 * closed again. A host downloads its extensions' libraries this way while an image is built, so that a start finds
+	 * all it needs. Nothing is turned on or off by the selection file, and the host's state is not touched.
+	 *
+	 * @throws IOException        when the folder cannot be read
+	 * @throws ExtensionException when an extension cannot be read, its dependencies cannot be met, or it cannot be
+	 *                            prepared
+	 */
+	public synchronized void prepare() throws IOException, ExtensionException {
+		settlement.prepare(discovery.discover());
 	}
 
 	/**
