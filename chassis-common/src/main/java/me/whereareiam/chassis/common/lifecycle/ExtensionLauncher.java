@@ -57,14 +57,11 @@ public final class ExtensionLauncher<C extends ExtensionContext, F> {
 			@NotNull List<ExtensionClassLoader> dependencies
 	) throws ExtensionException {
 		String id = descriptor.getId();
-		ExtensionClassLoader loader = null;
-		AutoCloseable prepared = null;
+		Loaded loaded = null;
 		LoadedContext base = null;
 		try {
-			Path loaded = settings.transformation().transform(descriptor, jar);
-			loader = new ExtensionClassLoader(id, loaded.toUri().toURL(), settings.exportLayer(), descriptor.getExports(), dependencies,
-					peers(descriptor));
-			prepared = settings.preparation().prepare(new PreparedLoader(descriptor, loaded, loader));
+			loaded = load(descriptor, jar, dependencies);
+			ExtensionClassLoader loader = loaded.loader();
 			Class<?> main = mainClass(descriptor, loader);
 
 			// Named, not made: an extension that only reads finds what is there, so a host may keep its folders read only.
@@ -73,16 +70,43 @@ public final class ExtensionLauncher<C extends ExtensionContext, F> {
 			Extension<C> instance = enabled(main, base, fields);
 			logger.log(System.Logger.Level.DEBUG, "Enabled the " + settings.kind() + " " + id + " " + descriptor.getVersion());
 
-			return new Running<>(loader, prepared, instance, base);
+			return new Running<>(loader, loaded.prepared(), instance, base);
 		} catch (Throwable failure) {
 			if (failure instanceof VirtualMachineError error) throw error;
 
-			LoadCleanup.closeAll(failure, LoadCleanup.closing(base), prepared, loader);
+			LoadCleanup.closeAll(failure, LoadCleanup.closing(base), loaded);
 			ExtensionException reported = failure instanceof ExtensionException known ? known
 					: new ExtensionException(id, "'" + id + "' failed to start: " + failure, LoadCleanup.detached(failure));
 			logger.log(System.Logger.Level.ERROR, "The " + settings.kind() + " " + id + " failed to start", reported);
 
 			throw reported;
+		}
+	}
+
+	/**
+	 * Loads an extension as its start would, without its main class: the host's transformation of its jar, its class
+	 * loader and the host's preparation of it, such as downloading its libraries while an image is built. Its start
+	 * later prepares it on the same loader, so what it needs then was prepared here.
+	 *
+	 * @param jar          the extension's jar
+	 * @param descriptor   its descriptor
+	 * @param dependencies the loaders its dependencies were prepared on
+	 * @return its loader and what the preparation returned, to close once the extensions that depend on it are prepared
+	 * @throws ExtensionException when it cannot be prepared; what was made is undone
+	 */
+	@NotNull Loaded prepare(
+			@NotNull Path jar,
+			@NotNull ExtensionDescriptor descriptor,
+			@NotNull List<ExtensionClassLoader> dependencies
+	) throws ExtensionException {
+		try {
+			return load(descriptor, jar, dependencies);
+		} catch (Throwable failure) {
+			if (failure instanceof VirtualMachineError error) throw error;
+			if (failure instanceof ExtensionException known) throw known;
+
+			String id = descriptor.getId();
+			throw new ExtensionException(id, "'" + id + "' cannot be prepared: " + failure, LoadCleanup.detached(failure));
 		}
 	}
 
@@ -99,6 +123,22 @@ public final class ExtensionLauncher<C extends ExtensionContext, F> {
 		if (failure != null) logger.log(System.Logger.Level.WARNING, "The " + settings.kind() + " " + id + " did not stop cleanly", failure);
 
 		logger.log(System.Logger.Level.DEBUG, "Stopped the " + settings.kind() + " " + id);
+	}
+
+	// What a start and a preparation share: the transformed jar on its loader, prepared by the host. Undone on failure.
+	private Loaded load(ExtensionDescriptor descriptor, Path jar, List<ExtensionClassLoader> dependencies) throws Exception {
+		ExtensionClassLoader loader = null;
+		try {
+			Path transformed = settings.transformation().transform(descriptor, jar);
+			loader = new ExtensionClassLoader(descriptor.getId(), transformed.toUri().toURL(), settings.exportLayer(),
+					descriptor.getExports(), dependencies, peers(descriptor));
+			AutoCloseable prepared = settings.preparation().prepare(new PreparedLoader(descriptor, transformed, loader));
+
+			return new Loaded(loader, prepared);
+		} catch (Throwable failure) {
+			LoadCleanup.closeAll(failure, loader);
+			throw failure;
+		}
 	}
 
 	private Class<?> mainClass(ExtensionDescriptor descriptor, ExtensionClassLoader loader) throws ClassNotFoundException, ExtensionException {
@@ -183,6 +223,21 @@ public final class ExtensionLauncher<C extends ExtensionContext, F> {
 			@NotNull Extension<C> instance,
 			@NotNull LoadedContext context
 	) {
+	}
+
+	/**
+	 * An extension's loader and what the host's preparation returned, closed together.
+	 *
+	 * @param loader   its class loader
+	 * @param prepared what the host's preparation returned
+	 */
+	record Loaded(@NotNull ExtensionClassLoader loader, @Nullable AutoCloseable prepared) implements AutoCloseable {
+		@Override
+		public void close() throws Exception {
+			Throwable failure = LoadCleanup.closeAll(null, prepared, loader);
+			if (failure instanceof Exception exception) throw exception;
+			if (failure instanceof Error error) throw error;
+		}
 	}
 
 	private record PreparedLoader(

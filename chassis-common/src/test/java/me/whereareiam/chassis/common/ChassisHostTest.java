@@ -6,6 +6,7 @@ import me.whereareiam.chassis.ExtensionPreparation;
 import me.whereareiam.chassis.ExtensionTransformer;
 import me.whereareiam.chassis.common.loading.ExportLayer;
 import me.whereareiam.chassis.common.loading.Marking;
+import me.whereareiam.chassis.exception.ExtensionException;
 import me.whereareiam.chassis.model.InstalledExtension;
 import me.whereareiam.chassis.model.Version;
 import me.whereareiam.chassis.platform.Platform;
@@ -48,6 +49,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ChassisHostTest {
@@ -334,6 +336,48 @@ class ChassisHostTest {
 
 		assertEquals(ExtensionState.FAILED, state("failing"));
 		assertEquals(List.of("failing"), closed);
+	}
+
+	@Test
+	void preparingPreparesEachExtensionOnTheLoaderItsStartGivesInDependencyOrderAndStartsNone() throws Exception {
+		greeting();
+		dependent("^1");
+		List<String> prepared = new ArrayList<>();
+		host = new ChassisHost<>(options(loader -> {
+			prepared.add(loader.descriptor().getId() + " sees the host's junit: " + sees(loader.classLoader(), "org.junit.jupiter.api.Test"));
+			return () -> prepared.add("closed " + loader.descriptor().getId());
+		}), TestModule.class, base -> base, ExtensionFactory.CONSTRUCTOR);
+
+		host.prepare();
+
+		assertEquals(List.of(
+				"greeting sees the host's junit: false",
+				"dependent sees the host's junit: false",
+				"closed dependent",
+				"closed greeting"
+		), prepared);
+		assertTrue(host.list().isEmpty(), "preparing installs nothing");
+		assertNull(System.getProperty("chassis.test.dependent.saw"), "preparing starts nothing");
+	}
+
+	@Test
+	void preparingFailsWhenAnExtensionsPreparationFails() throws Exception {
+		library();
+		host = new ChassisHost<>(options(loader -> {
+			throw new IllegalStateException("No libraries today");
+		}), TestModule.class, base -> base, ExtensionFactory.CONSTRUCTOR);
+
+		ExtensionException failure = assertThrows(ExtensionException.class, host::prepare);
+
+		assertTrue(failure.getMessage().contains("No libraries today"), failure.getMessage());
+	}
+
+	@Test
+	void preparingFailsWhenADependencyIsMissing() throws Exception {
+		dependent("^1");
+		host = new ChassisHost<>(options(ExtensionPreparation.NONE), TestModule.class, base -> base, ExtensionFactory.CONSTRUCTOR);
+
+		assertThrows(ExtensionException.class, host::prepare);
 	}
 
 	@Test
@@ -645,6 +689,16 @@ class ChassisHostTest {
 				.preparation(preparation)
 				.transformers(transformers)
 				.build();
+	}
+
+	private static boolean sees(ClassLoader loader, String name) {
+		try {
+			Class.forName(name, false, loader);
+
+			return true;
+		} catch (ClassNotFoundException missing) {
+			return false;
+		}
 	}
 
 	private ExtensionState state(String id) {

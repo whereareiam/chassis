@@ -51,6 +51,17 @@ A host whose own libraries pass Attache transformers, such as one that downgrade
 
 Attache keeps their results in `folder`, beside the libraries, and transforms a library again only when it or a transformer's version changes.
 
+## Downloading before the first start
+
+A host that runs from an image with a read-only file system downloads its extensions' libraries while the image is built: `ChassisHost.prepare()` prepares every extension of the folder as its start would, in the order of their dependencies, and starts none. Each gets the class loader its start gives it, so Attache downloads exactly what the start then finds missing: a library the host holds but does not export is downloaded for the extension, as it would be at the start.
+
+```java
+ChassisHost<MyContext, Void> host = new ChassisHost<>(options, MyModule.class, contexts, factory);
+host.prepare();
+```
+
+It throws when an extension cannot be read, its dependencies are missing, or its libraries cannot be downloaded, so a build fails instead of an image that cannot start.
+
 ## Declaring libraries in an extension
 
 An extension declares its libraries with Attache's Gradle plugin, which writes the descriptor `META-INF/attache/<project>/attache.xml` into its jar. Only that jar's descriptor is read for the extension, never the host's.
