@@ -19,9 +19,19 @@ new ExportLayer(ExampleHost.class.getClassLoader(), List.of(
 
 A package is exported with its subpackages: `net.kyori.adventure` exports `net.kyori.adventure.text` too.
 
+A host that ships a private library below a package it exports hides that library's packages, each with its subpackages:
+
+```java
+new ExportLayer(ExampleHost.class.getClassLoader(),
+        List.of("me.whereareiam.chassis", "com.example.host.api", "net.kyori.adventure"),
+        List.of("me.whereareiam.chassis.common", "me.whereareiam.chassis.adapter"));
+```
+
+A hidden class is missing for extensions as if it were never exported, wherever it lies below an exported package.
+
 What to export:
 
-- `me.whereareiam.chassis`, so extensions see `Extension`, `ExtensionContext`, `Services` and the other types of Chassis's API. Its subpackages come along, including `me.whereareiam.chassis.common`.
+- `me.whereareiam.chassis`, so extensions see `Extension`, `ExtensionContext`, `Services` and the other types of Chassis's API. Its subpackages come along, including `me.whereareiam.chassis.common`, the adapters (`me.whereareiam.chassis.adapter`) and the platforms (`me.whereareiam.chassis.platform.<platform>`), unless the host hides them; a host that ships them unrelocated hides them.
 - The packages of the host's API: its kind of extension, its context and the types of the services it offers.
 - Libraries the host shares with extensions, under their original package names. A relocated copy is a different package, and extensions compiled against the original names do not find it.
 - `jakarta.inject` when the host makes extensions through [Guice](../guice/index.md).

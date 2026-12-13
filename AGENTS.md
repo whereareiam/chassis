@@ -108,7 +108,7 @@ The version comes from the `VERSION` environment variable; without it, toolkit's
 ### Verification Guidance
 
 - Prefer targeted Gradle tasks for the module you changed before running broad root verification.
-- Add or update automated tests when behavior changes, in the closest existing test: `VersionRangeTest`, `DescriptorReaderTest`, `ChassisHostTest`, `ExtensionEntriesTest`, `ExtensionEventsTest`, `ExtensionLauncherTest`, `JarTransformationTest`, `ServiceRegistryTest`, `GuiceExtensionFactoryTest`, `SpringExtensionFactoryTest`, `AttacheLibrariesTest`, `BukkitPlatformTest`, `VelocityPlatformTest`.
+- Add or update automated tests when behavior changes, in the closest existing test: `VersionRangeTest`, `DescriptorReaderTest`, `ChassisHostTest`, `ExtensionEntriesTest`, `ExtensionEventsTest`, `ExtensionLauncherTest`, `ExportLayerTest`, `JarTransformationTest`, `ServiceRegistryTest`, `GuiceExtensionFactoryTest`, `SpringExtensionFactoryTest`, `AttacheLibrariesTest`, `BukkitPlatformTest`, `VelocityPlatformTest`.
 - Host tests write extension jars with `ExtensionJar`; the extensions live in `org.example.<name>` under the test sources, outside every exported package.
 - A change that could keep an extension in memory gets a `LeakCheck` assertion.
 
