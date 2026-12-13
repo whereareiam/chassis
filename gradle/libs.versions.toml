@@ -14,8 +14,9 @@ attache = "2.0.0-dev.13+89523b1"
 configura = "2.1.0"
 guice = "7.0.0"
 spring = "7.0.10"
-# Commandant 2 on Keystone 2 (whereareiam/commandant#19, #20): its development build, until 2.0.0 is released
-commandant = "dev-9ee1661"
+# Commandant 2 on Keystone 2, whose jars each ship packages of their own (whereareiam/commandant#24): its development
+# build, until 2.0.0 is released
+commandant = "2.0.0-dev.18+8e8907b"
 cloud = "2.0.0"
 # Semantica 0.2.0's development build (typed values, the authority), until 0.2.0 is released
 semantica = "dev-acdb74d"
