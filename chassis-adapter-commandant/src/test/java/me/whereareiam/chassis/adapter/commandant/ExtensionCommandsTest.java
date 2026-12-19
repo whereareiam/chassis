@@ -133,6 +133,16 @@ class ExtensionCommandsTest {
 		assertInstanceOf(NoPermissionException.class, failure.getCause());
 	}
 
+	@Test
+	void aRefusalNamesTheNodeTheSenderLacks() {
+		CompletionException failure = assertThrows(CompletionException.class,
+				() -> run(Set.of("arbor.command.module.list"), "arbor module info probe"));
+
+		NoPermissionException refused = assertInstanceOf(NoPermissionException.class, failure.getCause());
+		// Cloud hands over the node inside the sender's requirement, in parentheses; Commandant writes it without.
+		assertEquals("(arbor.command.module.info)", refused.missingPermission().permissionString());
+	}
+
 	private CommandManager<Set<String>> run(Set<String> permissions, String command) {
 		return run(permissions, command, "arbor.module.");
 	}
