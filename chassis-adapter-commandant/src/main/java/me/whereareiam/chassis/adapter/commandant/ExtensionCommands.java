@@ -9,6 +9,7 @@ import me.whereareiam.commandant.model.TranslatableDescription;
 import me.whereareiam.semantica.Message;
 import org.incendo.cloud.Command;
 import org.incendo.cloud.CommandManager;
+import org.incendo.cloud.key.CloudKey;
 import org.incendo.cloud.permission.PredicatePermission;
 import org.incendo.cloud.suggestion.SuggestionProvider;
 import org.jetbrains.annotations.NotNull;
@@ -149,7 +150,8 @@ public final class ExtensionCommands<S> {
 				.literal(name)
 				.commandDescription(TranslatableDescription.of(Message.of(keys + "description." + name)))
 				.meta(CommandantKeys.DEFINITION_ID, kind + "-" + name)
-				.permission(PredicatePermission.<S>of(sender -> permissions.test(sender, permission)));
+				// Named by its node, so that a sender refused it is told which.
+				.permission(PredicatePermission.<S>of(CloudKey.of(permission), sender -> permissions.test(sender, permission)));
 	}
 
 	private SuggestionProvider<S> ids() {
