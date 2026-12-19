@@ -4,7 +4,7 @@ import me.whereareiam.chassis.Extensions;
 import me.whereareiam.chassis.exception.ExtensionException;
 import me.whereareiam.chassis.model.ExtensionDescriptor;
 import me.whereareiam.chassis.model.InstalledExtension;
-import me.whereareiam.commandant.CommandantKeys;
+import me.whereareiam.commandant.key.CommandantKeys;
 import me.whereareiam.commandant.model.TranslatableDescription;
 import me.whereareiam.semantica.Message;
 import org.incendo.cloud.Command;
