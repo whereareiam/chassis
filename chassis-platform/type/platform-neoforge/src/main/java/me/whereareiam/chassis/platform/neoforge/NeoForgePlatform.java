@@ -4,7 +4,6 @@ import me.whereareiam.chassis.model.Version;
 import me.whereareiam.chassis.platform.Platform;
 import me.whereareiam.chassis.platform.PlatformPeer;
 import net.neoforged.fml.ModList;
-import net.neoforged.fml.loading.FMLLoader;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -19,6 +18,9 @@ import java.util.Optional;
  * that API's packages in its export layer, over its own loader.</p>
  */
 public final class NeoForgePlatform implements Platform {
+	// The game is a mod of its own to NeoForge. FMLLoader, which also knows the version, is not the same on every NeoForge.
+	private static final String GAME = "minecraft";
+
 	@Override
 	public @NotNull String name() {
 		return "neoforge";
@@ -26,11 +28,10 @@ public final class NeoForgePlatform implements Platform {
 
 	@Override
 	public @Nullable Version version() {
-		try {
-			return Version.parse(FMLLoader.versionInfo().mcVersion());
-		} catch (RuntimeException unknown) {
-			return null;
-		}
+		ModList mods = ModList.get();
+		if (mods == null) return null;
+
+		return mods.getModContainerById(GAME).map(game -> parse(game.getModInfo().getVersion().toString())).orElse(null);
 	}
 
 	@Override
@@ -43,5 +44,13 @@ public final class NeoForgePlatform implements Platform {
 				.id(mod.getModId())
 				.version(mod.getModInfo().getVersion().toString())
 				.build());
+	}
+
+	private static @Nullable Version parse(String version) {
+		try {
+			return Version.parse(version);
+		} catch (RuntimeException unknown) {
+			return null;
+		}
 	}
 }
