@@ -51,6 +51,8 @@ When an extension stops, Chassis:
 4. closes what the host's preparation returned for this load;
 5. closes its class loader.
 
+When another host [runs the same load](../class-loading/index.md#running-extensions-several-times), steps 4 and 5 wait until the last of them stops the extension.
+
 Steps 2 to 5 happen even when `disable()` throws; the failure is logged as `The module <id> did not stop cleanly`. After `disable()` the context accepts no more resources: `onClose` throws `IllegalStateException`.
 
 An extension stops only after every enabled extension that depends on it has stopped, directly or through others. Those dependents become `WAITING`, with the stopped extension and the word for why it stopped as their reason, such as `'greeting' ^1 (disabled)`, and start again with it.

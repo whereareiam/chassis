@@ -19,7 +19,7 @@ When changing behavior:
 - `chassis-api`
   The contracts hosts and extensions compile against: `Extension`, `ExtensionContext`, `ExtensionFactory`, `ExtensionPreparation`, `ExtensionTransformer`, `Extensions`, `Services` with `ServiceKey` and `ServiceRegistration`, `Platform` with `PlatformPeer`, `ExtensionDescriptor`, `InstalledExtension`, `Version`, `VersionRange`, `ExtensionState`, events and exceptions.
 - `chassis-common`
-  The standard host. `ChassisHost` is the door: it implements `Extensions`, holds the lock and routes each operation to `lifecycle`; `HostOptions` is what a host tells it; `SelectionFile` keeps turned-off ids. Packages: `context` (`ContextFactory`, `FieldsContextFactory`: how a host makes its context of a load), `discovery` (`ExtensionDiscovery`, `DescriptorReader`), `resolution` (`DependencyResolver`), `loading` (`ExportLayer`, `ExtensionClassLoader`, `JarTransformation`), `lifecycle` (`ExtensionEntries`, `ExtensionEvents`, `ExtensionSettlement`, `ExtensionControl`, `ExtensionLauncher`, `LoadCleanup`, `LoadedContext`), `service` (`ServiceRegistry`).
+  The standard host. `ChassisHost` is the door: it implements `Extensions`, holds the lock and routes each operation to `lifecycle`; `HostOptions` is what a host tells it; `SelectionFile` keeps turned-off ids. Packages: `context` (`ContextFactory`, `FieldsContextFactory`: how a host makes its context of a load), `discovery` (`ExtensionDiscovery`, `DescriptorReader`), `resolution` (`DependencyResolver`), `loading` (`ExportLayer`, `ExtensionClassLoader`, `JarTransformation`, `SharedLoads`), `lifecycle` (`ExtensionEntries`, `ExtensionEvents`, `ExtensionSettlement`, `ExtensionControl`, `ExtensionLauncher`, `LoadCleanup`, `LoadedContext`), `service` (`ServiceRegistry`).
 - `chassis-adapter-guice`
   `GuiceExtensionFactory`: an injector of its own per extension, never a child injector, because Guice puts a child's just-in-time bindings into the parent and the host would keep the extension's class loader. `GuiceExtensionFactoryTest` proves it. Guice is `compileOnly`.
 - `chassis-adapter-spring`
@@ -65,7 +65,7 @@ Not in the repository yet: a platform for BungeeCord. Do not document it as exis
 
 ### API Surfaces
 
-- `chassis-api` is the public API surface, together with the public types of `chassis-common`, `chassis-adapter-guice`, `chassis-adapter-spring`, `chassis-adapter-attache`, `chassis-adapter-commandant`, the platforms and `chassis-testing` that hosts use (`ExtensionCommands`, `ChassisHost`, `HostOptions`, `ExportLayer`, `SelectionFile`, `GuiceExtensionFactory`, `SpringExtensionFactory`, `ExtensionBeans`, `AttacheLibraries`, `NeoForgePlatform`, `BukkitPlatform`, `VelocityPlatform`, `ExtensionJar`, `LeakCheck`).
+- `chassis-api` is the public API surface, together with the public types of `chassis-common`, `chassis-adapter-guice`, `chassis-adapter-spring`, `chassis-adapter-attache`, `chassis-adapter-commandant`, the platforms and `chassis-testing` that hosts use (`ExtensionCommands`, `ChassisHost`, `HostOptions`, `ExportLayer`, `SharedLoads`, `SelectionFile`, `GuiceExtensionFactory`, `SpringExtensionFactory`, `ExtensionBeans`, `AttacheLibraries`, `NeoForgePlatform`, `BukkitPlatform`, `VelocityPlatform`, `ExtensionJar`, `LeakCheck`).
 - Public API changes are compatibility-sensitive.
 - Public API code must have complete Javadocs for public classes, interfaces, enums, and public methods.
 
@@ -108,7 +108,7 @@ The version comes from the `VERSION` environment variable; without it, toolkit's
 ### Verification Guidance
 
 - Prefer targeted Gradle tasks for the module you changed before running broad root verification.
-- Add or update automated tests when behavior changes, in the closest existing test: `VersionRangeTest`, `DescriptorReaderTest`, `ChassisHostTest`, `ExtensionEntriesTest`, `ExtensionEventsTest`, `ExtensionLauncherTest`, `JarTransformationTest`, `ServiceRegistryTest`, `GuiceExtensionFactoryTest`, `SpringExtensionFactoryTest`, `AttacheLibrariesTest`, `BukkitPlatformTest`, `VelocityPlatformTest`.
+- Add or update automated tests when behavior changes, in the closest existing test: `VersionRangeTest`, `DescriptorReaderTest`, `ChassisHostTest`, `ExtensionEntriesTest`, `ExtensionEventsTest`, `ExtensionLauncherTest`, `JarTransformationTest`, `SharedLoadsTest`, `ServiceRegistryTest`, `GuiceExtensionFactoryTest`, `SpringExtensionFactoryTest`, `AttacheLibrariesTest`, `BukkitPlatformTest`, `VelocityPlatformTest`.
 - Host tests write extension jars with `ExtensionJar`; the extensions live in `org.example.<name>` under the test sources, outside every exported package.
 - A change that could keep an extension in memory gets a `LeakCheck` assertion.
 

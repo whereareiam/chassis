@@ -5,16 +5,10 @@ import me.whereareiam.chassis.model.ExtensionDescriptor;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
-import java.security.DigestInputStream;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.HashSet;
-import java.util.HexFormat;
 import java.util.List;
 import java.util.Set;
 import java.util.regex.Pattern;
@@ -72,7 +66,7 @@ public final class JarTransformation {
 
 	private static Path transformOnce(ExtensionTransformer transformer, ExtensionDescriptor descriptor, Path input, Path result)
 			throws IOException {
-		String fingerprint = sha256(input);
+		String fingerprint = JarFingerprint.of(input);
 		Path marker = result.resolveSibling(result.getFileName() + ".source.sha256");
 		if (Files.isRegularFile(marker)) {
 			String recorded = Files.readString(marker);
@@ -104,20 +98,6 @@ public final class JarTransformation {
 		} finally {
 			Files.deleteIfExists(output);
 		}
-	}
-
-	private static String sha256(Path file) throws IOException {
-		MessageDigest digest;
-		try {
-			digest = MessageDigest.getInstance("SHA-256");
-		} catch (NoSuchAlgorithmException e) {
-			throw new IllegalStateException("Every Java platform has SHA-256", e);
-		}
-		try (InputStream input = new DigestInputStream(Files.newInputStream(file), digest)) {
-			input.transferTo(OutputStream.nullOutputStream());
-		}
-
-		return HexFormat.of().formatHex(digest.digest());
 	}
 
 	private static String withoutJar(String name) {

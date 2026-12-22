@@ -6,6 +6,7 @@ import lombok.Singular;
 import me.whereareiam.chassis.ExtensionPreparation;
 import me.whereareiam.chassis.ExtensionTransformer;
 import me.whereareiam.chassis.common.loading.ExportLayer;
+import me.whereareiam.chassis.common.loading.SharedLoads;
 import me.whereareiam.chassis.model.Version;
 import me.whereareiam.chassis.platform.Platform;
 import org.jetbrains.annotations.NotNull;
@@ -85,6 +86,11 @@ public final class HostOptions {
 	 */
 	@Builder.Default
 	private final @NotNull ExtensionPreparation preparation = ExtensionPreparation.NONE;
+	/**
+	 * The loaded jars, which hosts given the same loads share. Defaults to loads of the host's own.
+	 */
+	@Builder.Default
+	private final @NotNull SharedLoads loads = new SharedLoads();
 	/**
 	 * Gives the logger of a name: the host's kind word, or an extension's id. Defaults to {@link System#getLogger}.
 	 */

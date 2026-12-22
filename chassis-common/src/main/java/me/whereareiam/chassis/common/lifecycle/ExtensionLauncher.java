@@ -8,7 +8,9 @@ import me.whereareiam.chassis.ExtensionPreparation;
 import me.whereareiam.chassis.common.context.FieldsContextFactory;
 import me.whereareiam.chassis.common.loading.ExportLayer;
 import me.whereareiam.chassis.common.loading.ExtensionClassLoader;
+import me.whereareiam.chassis.common.loading.JarFingerprint;
 import me.whereareiam.chassis.common.loading.JarTransformation;
+import me.whereareiam.chassis.common.loading.SharedLoads;
 import me.whereareiam.chassis.common.service.ServiceRegistry;
 import me.whereareiam.chassis.exception.ExtensionException;
 import me.whereareiam.chassis.model.ExtensionDescriptor;
@@ -57,12 +59,11 @@ public final class ExtensionLauncher<C extends ExtensionContext, F> {
 			@NotNull List<ExtensionClassLoader> dependencies
 	) throws ExtensionException {
 		String id = descriptor.getId();
-		Loaded loaded = null;
+		SharedLoads.Lease load = null;
 		LoadedContext base = null;
 		try {
-			loaded = load(descriptor, jar, dependencies);
-			ExtensionClassLoader loader = loaded.loader();
-			Class<?> main = mainClass(descriptor, loader);
+			load = load(descriptor, jar, dependencies);
+			Class<?> main = mainClass(descriptor, load.loader());
 
 			// Named, not made: an extension that only reads finds what is there, so a host may keep its folders read only.
 			Path dataFolder = settings.dataFolder().resolve(id);
@@ -70,11 +71,11 @@ public final class ExtensionLauncher<C extends ExtensionContext, F> {
 			Extension<C> instance = enabled(main, base, fields);
 			logger.log(System.Logger.Level.DEBUG, "Enabled the " + settings.kind() + " " + id + " " + descriptor.getVersion());
 
-			return new Running<>(loader, loaded.prepared(), instance, base);
+			return new Running<>(load, instance, base);
 		} catch (Throwable failure) {
 			if (failure instanceof VirtualMachineError error) throw error;
 
-			LoadCleanup.closeAll(failure, LoadCleanup.closing(base), loaded);
+			LoadCleanup.closeAll(failure, LoadCleanup.closing(base), load);
 			ExtensionException reported = failure instanceof ExtensionException known ? known
 					: new ExtensionException(id, "'" + id + "' failed to start: " + failure, LoadCleanup.detached(failure));
 			logger.log(System.Logger.Level.ERROR, "The " + settings.kind() + " " + id + " failed to start", reported);
@@ -91,10 +92,10 @@ public final class ExtensionLauncher<C extends ExtensionContext, F> {
 	 * @param jar          the extension's jar
 	 * @param descriptor   its descriptor
 	 * @param dependencies the loaders its dependencies were prepared on
-	 * @return its loader and what the preparation returned, to close once the extensions that depend on it are prepared
+	 * @return its load, to close once the extensions that depend on it are prepared
 	 * @throws ExtensionException when it cannot be prepared; what was made is undone
 	 */
-	@NotNull Loaded prepare(
+	@NotNull SharedLoads.Lease prepare(
 			@NotNull Path jar,
 			@NotNull ExtensionDescriptor descriptor,
 			@NotNull List<ExtensionClassLoader> dependencies
@@ -111,30 +112,38 @@ public final class ExtensionLauncher<C extends ExtensionContext, F> {
 	}
 
 	/**
-	 * Stops a running extension: disables it, closes what its context tracks, what the preparation returned and its
-	 * loader. A failure on the way is logged; the rest is still closed.
+	 * Stops a running extension: disables it, closes what its context tracks and gives its load back, which
+	 * closes what the preparation returned and the loader unless another host runs the extension. A failure on the way is logged; the rest is still closed.
 	 *
 	 * @param id      the extension's id
 	 * @param running what runs
 	 */
 	void stop(@NotNull String id, @NotNull Running<C> running) {
 		Throwable failure = disable(running.instance());
-		failure = LoadCleanup.closeAll(failure, LoadCleanup.closing(running.context()), running.prepared(), running.loader());
+		failure = LoadCleanup.closeAll(failure, LoadCleanup.closing(running.context()), running.load());
 		if (failure != null) logger.log(System.Logger.Level.WARNING, "The " + settings.kind() + " " + id + " did not stop cleanly", failure);
 
 		logger.log(System.Logger.Level.DEBUG, "Stopped the " + settings.kind() + " " + id);
 	}
 
-	// What a start and a preparation share: the transformed jar on its loader, prepared by the host. Undone on failure.
-	private Loaded load(ExtensionDescriptor descriptor, Path jar, List<ExtensionClassLoader> dependencies) throws Exception {
-		ExtensionClassLoader loader = null;
-		try {
-			Path transformed = settings.transformation().transform(descriptor, jar);
-			loader = new ExtensionClassLoader(descriptor.getId(), transformed.toUri().toURL(), settings.exportLayer(),
-					descriptor.getExports(), dependencies, peers(descriptor));
-			AutoCloseable prepared = settings.preparation().prepare(new PreparedLoader(descriptor, transformed, loader));
+	// What a start and a preparation share: the transformed jar on its loader, prepared by the host. A jar another host
+	// already loaded the same way is not loaded again.
+	private SharedLoads.Lease load(ExtensionDescriptor descriptor, Path jar, List<ExtensionClassLoader> dependencies) throws Exception {
+		Path transformed = settings.transformation().transform(descriptor, jar);
+		SharedLoads.Source source = new SharedLoads.Source(JarFingerprint.of(transformed), settings.exportLayer(), settings.preparation(),
+				List.copyOf(dependencies), peers(descriptor));
 
-			return new Loaded(loader, prepared);
+		return settings.loads().take(source, () -> open(descriptor, transformed, source));
+	}
+
+	// Undone on failure.
+	private static SharedLoads.Opened open(ExtensionDescriptor descriptor, Path jar, SharedLoads.Source source) throws Exception {
+		ExtensionClassLoader loader = new ExtensionClassLoader(descriptor.getId(), jar.toUri().toURL(), source.exportLayer(),
+				descriptor.getExports(), source.dependencies(), source.peers());
+		try {
+			AutoCloseable prepared = source.preparation().prepare(new PreparedLoader(descriptor, jar, loader));
+
+			return new SharedLoads.Opened(loader, LoadCleanup.together(prepared, loader));
 		} catch (Throwable failure) {
 			LoadCleanup.closeAll(failure, loader);
 			throw failure;
@@ -193,6 +202,7 @@ public final class ExtensionLauncher<C extends ExtensionContext, F> {
 	 * @param exportLayer    the packages extensions see of the host
 	 * @param transformation changes each extension's jar before its class loader is made
 	 * @param preparation prepares each extension's class loader before its main class loads
+	 * @param loads       the loaded jars, which other hosts may share
 	 * @param platform    the platform, for the class loaders of the peers an extension names packages of
 	 * @param loggers     gives the logger of an extension's id
 	 */
@@ -203,6 +213,7 @@ public final class ExtensionLauncher<C extends ExtensionContext, F> {
 			@NotNull ExportLayer exportLayer,
 			@NotNull JarTransformation transformation,
 			@NotNull ExtensionPreparation preparation,
+			@NotNull SharedLoads loads,
 			@NotNull Platform platform,
 			@NotNull Function<String, System.Logger> loggers
 	) {
@@ -211,32 +222,18 @@ public final class ExtensionLauncher<C extends ExtensionContext, F> {
 	/**
 	 * A running extension, as its start made it.
 	 *
-	 * @param loader   its class loader
-	 * @param prepared what the host's preparation returned, closed when it stops
+	 * @param load     its class loader and what the host's preparation made, given back when it stops
 	 * @param instance the instance of its main class
 	 * @param context  the context Chassis keeps, which tracks what it registers
 	 * @param <C>      the host's context
 	 */
 	record Running<C extends ExtensionContext>(
-			@NotNull ExtensionClassLoader loader,
-			@Nullable AutoCloseable prepared,
+			@NotNull SharedLoads.Lease load,
 			@NotNull Extension<C> instance,
 			@NotNull LoadedContext context
 	) {
-	}
-
-	/**
-	 * An extension's loader and what the host's preparation returned, closed together.
-	 *
-	 * @param loader   its class loader
-	 * @param prepared what the host's preparation returned
-	 */
-	record Loaded(@NotNull ExtensionClassLoader loader, @Nullable AutoCloseable prepared) implements AutoCloseable {
-		@Override
-		public void close() throws Exception {
-			Throwable failure = LoadCleanup.closeAll(null, prepared, loader);
-			if (failure instanceof Exception exception) throw exception;
-			if (failure instanceof Error error) throw error;
+		@NotNull ExtensionClassLoader loader() {
+			return load.loader();
 		}
 	}
 

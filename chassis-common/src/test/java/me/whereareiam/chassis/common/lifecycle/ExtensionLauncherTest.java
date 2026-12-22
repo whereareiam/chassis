@@ -10,6 +10,7 @@ import me.whereareiam.chassis.common.discovery.DescriptorReader;
 import me.whereareiam.chassis.common.loading.ExportLayer;
 import me.whereareiam.chassis.common.loading.JarTransformation;
 import me.whereareiam.chassis.common.loading.Marking;
+import me.whereareiam.chassis.common.loading.SharedLoads;
 import me.whereareiam.chassis.common.service.ServiceRegistry;
 import me.whereareiam.chassis.exception.ExtensionException;
 import me.whereareiam.chassis.model.ExtensionDescriptor;
@@ -164,6 +165,6 @@ class ExtensionLauncherTest {
 		JarTransformation transformation = new JarTransformation(transformers, folder.resolve("transformed"));
 
 		return new ExtensionLauncher.Settings("module", TestModule.class, folder.resolve("data"), layer, transformation, preparation,
-				platform, System::getLogger);
+				new SharedLoads(), platform, System::getLogger);
 	}
 }

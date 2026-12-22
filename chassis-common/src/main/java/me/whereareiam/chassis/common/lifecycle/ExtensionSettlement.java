@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import me.whereareiam.chassis.ExtensionContext;
 import me.whereareiam.chassis.common.discovery.ExtensionDiscovery;
 import me.whereareiam.chassis.common.loading.ExtensionClassLoader;
+import me.whereareiam.chassis.common.loading.SharedLoads;
 import me.whereareiam.chassis.common.resolution.DependencyResolver;
 import me.whereareiam.chassis.exception.ExtensionException;
 import me.whereareiam.chassis.model.ExtensionDescriptor;
@@ -64,13 +65,13 @@ public final class ExtensionSettlement<C extends ExtensionContext, F> {
 	}
 
 	private void prepareInOrder(List<String> order, Map<String, ExtensionDiscovery.Found<F>> byId) throws ExtensionException {
-		Map<String, ExtensionLauncher.Loaded> prepared = new LinkedHashMap<>();
+		Map<String, SharedLoads.Lease> prepared = new LinkedHashMap<>();
 		try {
 			for (String id : order) {
 				ExtensionDescriptor descriptor = byId.get(id).descriptor();
 				List<ExtensionClassLoader> dependencies = new ArrayList<>();
 				for (ExtensionDescriptor.Dependency dependency : descriptor.getDependencies()) {
-					ExtensionLauncher.Loaded loaded = prepared.get(dependency.getId());
+					SharedLoads.Lease loaded = prepared.get(dependency.getId());
 					if (loaded != null) dependencies.add(loaded.loader());
 				}
 				prepared.put(id, launcher.prepare(byId.get(id).jar(), descriptor, dependencies));
@@ -86,7 +87,7 @@ public final class ExtensionSettlement<C extends ExtensionContext, F> {
 	}
 
 	// Dependents first, as they were prepared on their dependencies' loaders.
-	private static Throwable closeAll(Throwable failure, Map<String, ExtensionLauncher.Loaded> prepared) {
+	private static Throwable closeAll(Throwable failure, Map<String, SharedLoads.Lease> prepared) {
 		List<AutoCloseable> closing = new ArrayList<>(prepared.values());
 		Collections.reverse(closing);
 
