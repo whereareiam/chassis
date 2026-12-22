@@ -123,6 +123,36 @@ HostOptions options = HostOptions.builder()
 - The loader and the [preparation](#preparing-a-loader) read the transformed jar; the installed jar and `InstalledExtension.getJar()` stay as they were.
 - A transformer that throws makes the extension `FAILED`, with a failure that names the transformer and the jar.
 
+## Running extensions several times
+
+A host may run its extensions several times over, such as a bot that runs them once for each server it serves. Make a `ChassisHost` for each and give them all the same `SharedLoads`:
+
+```java
+SharedLoads loads = new SharedLoads();
+ExportLayer layer = new ExportLayer(ExampleHost.class.getClassLoader(), List.of("me.whereareiam.chassis", "com.example.host.api"));
+
+for (String server : servers) {
+    HostOptions options = HostOptions.builder()
+            .folder(folder.resolve("modules"))
+            .dataFolder(folder.resolve(server).resolve("modules"))
+            .selectionFile(folder.resolve(server).resolve("modules.yml"))
+            .exportLayer(layer)
+            .loads(loads)
+            // ...
+            .build();
+    // new ChassisHost<>(options, ...).start();
+}
+```
+
+Each host keeps its own states, contexts, instances, services and selection file, so an extension can be on in one and off in another. Its classes, and the libraries a [preparation](#preparing-a-loader) added, are in memory once.
+
+- Hosts share a load only when it is the same for both: the same jar content after the [transformers](#transforming-a-jar), the same `ExportLayer` and `ExtensionPreparation` objects, and the same dependencies and peers. An extension with an optional dependency that is off in one host therefore has a loader of its own there.
+- `preparation` runs once for a shared load, and what it returned is closed when the last host stops the extension.
+- Static fields of an extension are shared by every host that runs it. Keep what belongs to one host in the instance or its context.
+- `reload` in one host reads a replaced jar for that host alone. Reload the extension in the others too, and replace a jar by moving a new file over it: the hosts that still run the earlier one read from it.
+
+Without `loads`, a host shares nothing.
+
 ## Packages of peers
 
 A peer is what the platform loads beside the host, such as a Bukkit or Velocity plugin or a NeoForge mod. On platforms where each peer has a class loader of its own, such as Bukkit and Velocity, an extension uses a peer's API by naming its packages under `packages` in the peer's entry, each with its subpackages:

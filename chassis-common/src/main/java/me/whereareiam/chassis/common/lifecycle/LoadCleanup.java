@@ -2,6 +2,7 @@ package me.whereareiam.chassis.common.lifecycle;
 
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -39,6 +40,14 @@ final class LoadCleanup {
 		}
 
 		return failure;
+	}
+
+	// Resources as one, which closes each of them in order and throws the first failure.
+	static @NotNull AutoCloseable together(@Nullable AutoCloseable... resources) {
+		return () -> {
+			Throwable failure = closeAll(null, resources);
+			if (failure instanceof Exception exception) throw exception;
+		};
 	}
 
 	// The context as a resource: its close reports a failure instead of throwing it.

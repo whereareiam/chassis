@@ -135,7 +135,7 @@ public final class ChassisHost<C extends ExtensionContext, F> implements Extensi
 		JarTransformation transformation = new JarTransformation(options.getTransformers(), transformed);
 
 		return new ExtensionLauncher.Settings(options.getKind(), kind, options.getDataFolder(), options.getExportLayer(),
-				transformation, options.getPreparation(), options.getPlatform(), options.getLoggers());
+				transformation, options.getPreparation(), options.getLoads(), options.getPlatform(), options.getLoggers());
 	}
 
 	/**
