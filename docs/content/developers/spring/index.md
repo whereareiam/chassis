@@ -13,7 +13,7 @@ The adapter does not bring Spring; the host ships its own Spring Framework 7:
 dependencies {
     implementation("me.whereareiam.chassis:chassis-common:0.1.0")
     implementation("me.whereareiam.chassis:chassis-adapter-spring:0.1.0")
-    implementation("org.springframework:spring-context:7.0.10")
+    implementation("org.springframework:spring-context:7.1.1")
 }
 ```
 
@@ -107,4 +107,4 @@ An extension can inject `ExtensionBeans` too. A dependency's `ExtensionBeans` ne
 
 ## When an extension stops
 
-Its context closes when the extension stops or fails to start: Spring destroys its beans, and the adapter clears what Spring cached about the extension's classes. A dependency stops only after its dependents, so a dependent's copies of its beans are gone first. The adapter's own test starts a dependency and a dependent, stops them, and checks with [`LeakCheck`](../testing/index.md#checking-that-a-stopped-extension-is-collected) that both class loaders are collected.
+Its context closes when the extension stops or fails to start: Spring destroys its beans, and the adapter clears what Spring cached about the extension's classes. That includes the lookups by type the host's context and its parents remember, so Spring looks up their beans anew after an extension stopped. A dependency stops only after its dependents, so a dependent's copies of its beans are gone first. The adapter's own test starts a dependency and a dependent, stops them, and checks with [`LeakCheck`](../testing/index.md#checking-that-a-stopped-extension-is-collected) that both class loaders are collected.

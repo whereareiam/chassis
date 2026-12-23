@@ -121,6 +121,14 @@ public final class SpringExtensionFactory implements ExtensionFactory {
 		made.remove(own.descriptor.getId(), own);
 		own.context.close();
 		CachedIntrospectionResults.clearClassLoader(own.context.getClassLoader());
+		forgetTypes();
+	}
+
+	// The host's contexts remember, by type, the beans an extension asked for, and with the type the extension's loader.
+	private void forgetTypes() {
+		for (ApplicationContext context = host; context != null; context = context.getParent())
+			if (context.getAutowireCapableBeanFactory() instanceof ConfigurableListableBeanFactory beans)
+				beans.clearMetadataCache();
 	}
 
 	// Puts beans into an extension's context and keeps their names: none of them is one of the extension's own.

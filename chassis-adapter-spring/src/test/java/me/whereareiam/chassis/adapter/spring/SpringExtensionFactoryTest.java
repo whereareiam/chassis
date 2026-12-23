@@ -103,6 +103,27 @@ class SpringExtensionFactoryTest {
 	}
 
 	@Test
+	void anExtensionIsCollectedOnceStoppedWhenTheHostsContextHasAParent() throws Exception {
+		try (AnnotationConfigApplicationContext parent = new AnnotationConfigApplicationContext()) {
+			parent.refresh();
+			hostContext.close();
+			hostContext = new AnnotationConfigApplicationContext();
+			hostContext.setParent(parent);
+			hostContext.registerBean(Clock.class, () -> () -> 42);
+			hostContext.refresh();
+			greeting();
+
+			start();
+
+			assertEquals(ExtensionState.ENABLED, state("greeting"));
+			WeakReference<ClassLoader> greeting = new WeakReference<>(host.classLoader("greeting"));
+			host.disable("greeting");
+
+			assertTrue(LeakCheck.collected(greeting, Duration.ofSeconds(10)), "the extension's loader was kept");
+		}
+	}
+
+	@Test
 	void anExtensionScansItsOwnBeanOfATypeItsDependencyExportsAndItsOwnBeansLeaveOutTheDependencys() throws Exception {
 		greeting();
 		ExtensionJar.of(DESCRIPTOR, """
