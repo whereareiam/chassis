@@ -15,10 +15,10 @@ configura = "2.1.0"
 guice = "7.0.0"
 spring = "7.1.1"
 # Commandant 2 on Keystone 2: the development build of its dev, whose modules ship packages of their own, until 2.0.0 is released
-commandant = "2.0.0-dev.18+8e8907b"
+commandant = "2.0.0-dev.34+0ecbc5d"
 cloud = "2.0.0"
 # Semantica 0.2.0's development build (typed values, the authority), until 0.2.0 is released
-semantica = "dev-acdb74d"
+semantica = "0.0.1-dev.76+076b142"
 annotations = "26.0.1"
 
 # platform api
