@@ -48,10 +48,8 @@ class ExtensionCommandsTest {
 		run(Set.of("arbor.command.module.list"), "arbor module list");
 
 		assertEquals(List.of(
-				"arbor.module.list.header(count=2)",
-				"arbor.module.list.line(id='monitoring', version='0.1.0', state=arbor.module.state.enabled(), reason='')",
-				"arbor.module.list.line(id='shop', version='0.1.0', state=arbor.module.state.waiting(), reason=arbor.module.reason(why=''gateway' ^0.2 (not installed)'))",
-				"arbor.module.list.footer()"
+				"SHEET arbor.module.list.body(count=2, extensions=arbor.module.list.line(id='monitoring', version='0.1.0', state=arbor.module.state.enabled(), reason='')'\n'"
+						+ "arbor.module.list.line(id='shop', version='0.1.0', state=arbor.module.state.waiting(), reason=arbor.module.reason(why=''gateway' ^0.2 (not installed)')))"
 		), answers);
 	}
 
@@ -59,7 +57,7 @@ class ExtensionCommandsTest {
 	void anEmptyListIsSaidSo() {
 		run(Set.of("arbor.command.module.list"), "arbor module list");
 
-		assertEquals(List.of("arbor.module.list.empty()"), answers);
+		assertEquals(List.of("ANSWER on arbor.topic.server arbor.module.list.empty()"), answers);
 	}
 
 	@Test
@@ -68,7 +66,7 @@ class ExtensionCommandsTest {
 
 		run(Set.of("arbor.command.module.info"), "arbor module info monitoring");
 
-		assertEquals(List.of("arbor.module.info(id='monitoring', version='0.1.0', state=arbor.module.state.enabled(), reason='', "
+		assertEquals(List.of("SHEET arbor.module.info(id='monitoring', version='0.1.0', state=arbor.module.state.enabled(), reason='', "
 				+ "name='monitoring', description='', authors='', jar='monitoring.jar')"), answers);
 	}
 
@@ -82,8 +80,8 @@ class ExtensionCommandsTest {
 
 		assertEquals(List.of("disable monitoring"), changes);
 		assertEquals(List.of(
-				"arbor.module.disabled(id='monitoring', version='0.1.0', state=arbor.module.state.disabled(), reason='')",
-				"arbor.module.unknown(id='nothing')"
+				"ANSWER on arbor.topic.server arbor.module.disabled(id='monitoring', version='0.1.0', state=arbor.module.state.disabled(), reason='')",
+				"REFUSAL on arbor.topic.server arbor.module.unknown(id='nothing')"
 		), answers);
 	}
 
@@ -94,7 +92,7 @@ class ExtensionCommandsTest {
 
 		run(Set.of("arbor.command.module.enable"), "arbor module enable shop");
 
-		assertEquals(List.of("arbor.module.refused(id='shop', why='shop cannot start')"), answers);
+		assertEquals(List.of("REFUSAL on arbor.topic.server arbor.module.refused(id='shop', why='shop cannot start')"), answers);
 	}
 
 	@Test
@@ -103,7 +101,7 @@ class ExtensionCommandsTest {
 
 		run(Set.of("arbor.command.module.rescan"), "arbor module rescan", "texts.modules.");
 
-		assertEquals(List.of("texts.modules.rescanned(count=1)"), answers);
+		assertEquals(List.of("ANSWER on arbor.topic.server texts.modules.rescanned(count=1)"), answers);
 	}
 
 	@Test
@@ -156,8 +154,9 @@ class ExtensionCommandsTest {
 		};
 		ExtensionCommands.builder(manager, this::extensions, "arbor", "module")
 				.permissions(Set::contains)
-				.replies((sender, message) -> answers.add(written(message)))
+				.replies((sender, message) -> answers.add(framed(message)))
 				.keys(keys)
+				.topic("arbor.topic.server")
 				.build()
 				.register();
 
@@ -167,7 +166,14 @@ class ExtensionCommandsTest {
 	}
 
 	/**
-	 * Writes an answer as its key and its named values, a text in quotes, so a count shows as a number.
+	 * Writes an answer after its kind and what it is about.
+	 */
+	private static String framed(Message message) {
+		return message.getKind() + (message.getTopic() == null ? " " : " on " + message.getTopic() + " ") + written(message);
+	}
+
+	/**
+	 * Writes a message as its key and its named values, a text in quotes, so a count shows as a number.
 	 */
 	private static String written(Message message) {
 		return message.getKey() + message.getValues().entrySet().stream()
@@ -179,6 +185,7 @@ class ExtensionCommandsTest {
 		return switch (value) {
 			case Value.Nested nested -> written(nested.value());
 			case Value.Text text -> "'" + text.value() + "'";
+			case Value.Joined joined -> joined.values().stream().map(ExtensionCommandsTest::written).collect(Collectors.joining());
 			case Value.Number number -> String.valueOf(number.value());
 			default -> String.valueOf(value);
 		};

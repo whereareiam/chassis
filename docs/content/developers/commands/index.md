@@ -38,6 +38,7 @@ ExtensionCommands.builder(manager, () -> host, "arbor", "module")
         .permissions((sender, permission) -> sender.hasPermission(permission))
         .replies(messenger::send)
         .keys("arbor.module.")
+        .topic("arbor.topic.server")
         .changes(scheduler.async())
         .build()
         .register();
@@ -53,16 +54,19 @@ ExtensionCommands.builder(manager, () -> host, "arbor", "module")
 ## Translating the answers
 
 Each answer is a Semantica `Message`: the key is the host's prefix followed by the message, such as
-`arbor.module.list.header`, and its values are named and typed. The host sends it through what words its own texts,
+`arbor.module.list.body`, and its values are named and typed. The host sends it through what words its own texts,
 such as its Keystone messenger, in each sender's language.
 
 - **Keys:** `keys(...)` gives the prefix, ending with a dot; it is `<root>.<kind>.` when not set.
+- **Kinds:** each answer says what it is to its reader, so Keystone puts its frame around it: `list.body` and `info`
+  are sheets, `unknown` and `refused` refusals, the others answers. The texts hold no prefix and no blank lines around.
+- **Topic:** `topic(...)` gives the key of the text that says what the answers are about, the word before them; it is
+  the keys' prefix followed by `topic` when not set.
 
 | Message | Arguments | Sent |
 | --- | --- | --- |
-| `list.header` | `count` | above the list |
-| `list.line` | `id`, `version`, `state`, `reason` | for each installed extension |
-| `list.footer` | | below the list |
+| `list.body` | `count`, `extensions` | for `list` |
+| `list.line` | `id`, `version`, `state`, `reason` | for each installed extension, in `extensions` |
 | `list.empty` | | instead of the list, when none is installed |
 | `info` | `id`, `version`, `state`, `reason`, `name`, `description`, `authors`, `jar` | for `info` |
 | `enabled`, `disabled`, `reloaded` | `id`, `version`, `state`, `reason` | after the change |
@@ -73,7 +77,7 @@ such as its Keystone messenger, in each sender's language.
 | `reason` | `why` | as the value of `reason` of a waiting or failed extension; empty otherwise |
 | `description.list`, `description.info`, `description.enable`, `description.disable`, `description.reload`, `description.rescan` | | as each command's description, which Commandant's help shows |
 
-`count` is a number, so a translation may choose a plural form by it. `state` and `reason` are messages themselves,
+`count` is a number, so a translation may choose a plural form by it. `extensions` is the lines, one below another. `state` and `reason` are messages themselves,
 so they are translated with the answer; `reason` is empty text when there is none. `why` is what an extension waits for, why it failed,
 or why a change was refused, as Chassis words it.
 
@@ -83,21 +87,21 @@ Chassis ships no wording: the host writes these messages in its own translations
 read like the rest of the host's texts. With Semantica, for Arbor's `en/arbor.yml` and the prefix `arbor.module.`:
 
 ```yaml
+topic:
+  server: "Server"
 module:
   list:
-    header:
+    body:
+      - " <heading>Installed modules</heading> <number>{count}</number>"
       - " "
-      - " <green><bold>Arbor</bold>"
-      - " "
-      - "  <white>Installed modules: <gray>{count}</gray></white>"
-    line: "   <dark_gray>▪</dark_gray> <white>{id}</white> <gray>{version}</gray> {state}{reason}"
-    footer: " "
-    empty: "{@arbor.common.prefix}<white>No module is installed.</white>"
-  rescanned: "{@arbor.common.prefix}<white>{count, plural, one {# module is} other {# modules are}} installed.</white>"
+      - "{extensions}"
+    line: "   <bar>▪</bar> <name>{id}</name> <soft>{version}</soft> {state}{reason}"
+    empty: "There is <bad>no module</bad> installed."
+  rescanned: "Looked for new jars: <number>{count, plural, one {# module is} other {# modules are}}</number> installed."
   state:
-    enabled: "<green>running</green>"
-    waiting: "<yellow>waiting</yellow>"
-  reason: "<gray>: {why}</gray>"
+    enabled: "<good>running</good>"
+    waiting: "<warn>waiting</warn>"
+  reason: "<soft>: {why}</soft>"
   description:
     list: "Lists every installed module and its state"
 ```
