@@ -27,7 +27,7 @@ When changing behavior:
 - `chassis-adapter-attache`
   `AttacheLibraries`: an `ExtensionPreparation` that reads the Attache descriptor inside an extension's jar and loads its libraries into the extension's own loader through `ExtensionLibraryManager`, an Attache manager per load that Chassis closes when the extension stops. `attache-launcher` is `compileOnly`.
 - `chassis-adapter-commandant`
-  `ExtensionCommands`: `/<root> <kind> list|info|enable|disable|reload|rescan` on Cloud, each with the permission `<root>.command.<kind>.<name>` the host checks and Commandant's definition id `<kind>-<name>`; each answer a translatable component under the host's key prefix with named arguments, worded by the host's translations. Cloud, Commandant's API and Adventure are `compileOnly`.
+  `ExtensionCommands`: `/<root> <kind> list|info|enable|disable|reload|rescan` on Cloud, each with the permission `<root>.command.<kind>.<name>` the host checks and Commandant's definition id `<kind>-<name>`; each answer a Semantica `Message` of a kind (sheet, answer, refusal) under the host's key prefix with named arguments, worded by the host's translations. Cloud, Commandant's API and Semantica's are `compileOnly`.
 - `chassis-platform/type/platform-neoforge` (project `:platform-neoforge`)
   `NeoForgePlatform`: the name `neoforge`, the game's version and loaded mods for descriptors' `peers`. NeoForge's loader is `compileOnly`.
 - `chassis-platform/type/platform-bukkit` (project `:platform-bukkit`)

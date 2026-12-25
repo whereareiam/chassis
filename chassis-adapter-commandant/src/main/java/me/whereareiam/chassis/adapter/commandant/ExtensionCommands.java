@@ -7,20 +7,23 @@ import me.whereareiam.chassis.model.InstalledExtension;
 import me.whereareiam.commandant.key.CommandantKeys;
 import me.whereareiam.commandant.model.TranslatableDescription;
 import me.whereareiam.semantica.Message;
+import me.whereareiam.semantica.MessageKind;
+import me.whereareiam.semantica.Value;
 import org.incendo.cloud.Command;
 import org.incendo.cloud.CommandManager;
 import org.incendo.cloud.key.CloudKey;
 import org.incendo.cloud.permission.PredicatePermission;
 import org.incendo.cloud.suggestion.SuggestionProvider;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.Executor;
 import java.util.function.BiConsumer;
 import java.util.function.BiPredicate;
 import java.util.function.Supplier;
-import java.util.function.UnaryOperator;
 
 import static org.incendo.cloud.parser.standard.StringParser.stringParser;
 
@@ -41,6 +44,7 @@ import static org.incendo.cloud.parser.standard.StringParser.stringParser;
  *         .permissions((sender, permission) -> sender.hasPermission(permission))
  *         .replies(messenger::send)
  *         .keys("arbor.module.")
+ *         .topic("arbor.topic.server")
  *         .changes(scheduler.async())
  *         .build()
  *         .register();
@@ -59,9 +63,8 @@ import static org.incendo.cloud.parser.standard.StringParser.stringParser;
  * <table>
  *   <caption>Messages and their arguments</caption>
  *   <tr><th>Message</th><th>Arguments</th><th>Sent</th></tr>
- *   <tr><td>{@code list.header}</td><td>{@code count}</td><td>above the list</td></tr>
- *   <tr><td>{@code list.line}</td><td>{@code id}, {@code version}, {@code state}, {@code reason}</td><td>for each installed extension</td></tr>
- *   <tr><td>{@code list.footer}</td><td></td><td>below the list</td></tr>
+ *   <tr><td>{@code list.body}</td><td>{@code count}, {@code extensions}</td><td>for {@code list}</td></tr>
+ *   <tr><td>{@code list.line}</td><td>{@code id}, {@code version}, {@code state}, {@code reason}</td><td>for each installed extension, in {@code extensions}</td></tr>
  *   <tr><td>{@code list.empty}</td><td></td><td>instead of the list, when none is installed</td></tr>
  *   <tr><td>{@code info}</td><td>{@code id}, {@code version}, {@code state}, {@code reason}, {@code name}, {@code description}, {@code authors}, {@code jar}</td><td>for {@code info}</td></tr>
  *   <tr><td>{@code enabled}</td><td>{@code id}, {@code version}, {@code state}, {@code reason}</td><td>after {@code enable}</td></tr>
@@ -75,7 +78,11 @@ import static org.incendo.cloud.parser.standard.StringParser.stringParser;
  *   <tr><td>{@code description.list}, {@code description.info}, {@code description.enable}, {@code description.disable}, {@code description.reload}, {@code description.rescan}</td><td></td><td>as each command's description, which Commandant's help shows</td></tr>
  * </table>
  *
- * <p>{@code count} is a number, so a translation may choose a plural form by it; {@code state} and {@code reason} are
+ * <p>Each answer says what it is to its reader ({@link MessageKind}), so the host's messenger puts its frame around it:
+ * {@code list.body} and {@code info} are sheets, {@code unknown} and {@code refused} refusals, the others answers. A
+ * refusal and an answer are about the host's {@link Builder#topic topic}.</p>
+ *
+ * <p>{@code count} is a number, so a translation may choose a plural form by it; {@code extensions} is the lines, one below another; {@code state} and {@code reason} are
  * messages themselves, translated with the answer ({@code reason} is empty text when there is none); every other value
  * is text: {@code why} is what the extension waits for, why it failed, or why a change was refused, as Chassis words it;
  * {@code authors} is empty when the descriptor names none.</p>
@@ -90,6 +97,7 @@ public final class ExtensionCommands<S> {
 	private final @NotNull BiPredicate<S, String> permissions;
 	private final @NotNull BiConsumer<S, Message> replies;
 	private final @NotNull String keys;
+	private final @NotNull String topic;
 	private final @NotNull Executor changes;
 
 	private ExtensionCommands(Builder<S> builder) {
@@ -100,6 +108,7 @@ public final class ExtensionCommands<S> {
 		this.permissions = builder.permissions;
 		this.replies = builder.replies;
 		this.keys = builder.keys;
+		this.topic = builder.topic == null ? builder.keys + "topic" : builder.topic;
 		this.changes = builder.changes;
 	}
 
@@ -161,24 +170,28 @@ public final class ExtensionCommands<S> {
 	private void list(S sender) {
 		List<InstalledExtension> installed = extensions.get().list();
 		if (installed.isEmpty()) {
-			reply(sender, "list.empty");
+			answer(sender, message("list.empty"));
 			return;
 		}
 
-		reply(sender, "list.header", message -> message.with("count", installed.size()));
-		for (InstalledExtension extension : installed) reply(sender, "list.line", described(extension));
-		reply(sender, "list.footer");
+		List<Value> lines = new ArrayList<>();
+		for (InstalledExtension extension : installed) {
+			if (!lines.isEmpty()) lines.add(Value.text("\n"));
+			lines.add(Value.nested(described(extension, message("list.line"))));
+		}
+
+		sheet(sender, message("list.body").with("count", installed.size()).with("extensions", Value.joined(lines)));
 	}
 
 	private void info(S sender, String id) {
 		extensions.get().find(id).ifPresentOrElse(extension -> {
 			ExtensionDescriptor descriptor = extension.getDescriptor();
-			reply(sender, "info", message -> described(extension).apply(message)
+			sheet(sender, described(extension, message("info"))
 					.with("name", descriptor == null ? extension.getId() : descriptor.getName())
 					.with("description", descriptor == null || descriptor.getDescription() == null ? "" : descriptor.getDescription())
 					.with("authors", descriptor == null ? "" : String.join(", ", descriptor.getAuthors()))
 					.with("jar", extension.getJar().getFileName().toString()));
-		}, () -> reply(sender, "unknown", message -> message.with("id", id)));
+		}, () -> refuse(sender, message("unknown").with("id", id)));
 	}
 
 	private void change(S sender, String id, Change change) {
@@ -189,28 +202,28 @@ public final class ExtensionCommands<S> {
 					case DISABLE -> extensions.get().disable(id);
 					case RELOAD -> extensions.get().reload(id);
 				};
-				String message = switch (change) {
+				String done = switch (change) {
 					case ENABLE -> "enabled";
 					case DISABLE -> "disabled";
 					case RELOAD -> "reloaded";
 				};
-				reply(sender, message, described(extension));
+				answer(sender, described(extension, message(done)));
 			} catch (ExtensionException e) {
-				if (extensions.get().find(id).isEmpty()) reply(sender, "unknown", message -> message.with("id", id));
-				else reply(sender, "refused", message -> message.with("id", id).with("why", String.valueOf(e.getMessage())));
+				if (extensions.get().find(id).isEmpty()) refuse(sender, message("unknown").with("id", id));
+				else refuse(sender, message("refused").with("id", id).with("why", String.valueOf(e.getMessage())));
 			}
 		});
 	}
 
 	private void rescan(S sender) {
-		changes.execute(() -> reply(sender, "rescanned", message -> message.with("count", extensions.get().rescan().size())));
+		changes.execute(() -> answer(sender, message("rescanned").with("count", extensions.get().rescan().size())));
 	}
 
 	// The values every answer about one extension carries.
-	private UnaryOperator<Message> described(InstalledExtension extension) {
+	private Message described(InstalledExtension extension, Message message) {
 		ExtensionDescriptor descriptor = extension.getDescriptor();
 
-		return message -> reason(extension, message
+		return reason(extension, message
 				.with("id", extension.getId())
 				.with("version", descriptor == null ? "" : descriptor.getVersion().toString())
 				.with("state", Message.of(keys + "state." + extension.getState().name().toLowerCase(Locale.ROOT))));
@@ -227,12 +240,20 @@ public final class ExtensionCommands<S> {
 		return message.with("reason", Message.of(keys + "reason").with("why", why));
 	}
 
-	private void reply(S sender, String message) {
-		reply(sender, message, UnaryOperator.identity());
+	private Message message(String name) {
+		return Message.of(keys + name);
 	}
 
-	private void reply(S sender, String message, UnaryOperator<Message> values) {
-		replies.accept(sender, values.apply(Message.of(keys + message)));
+	private void answer(S sender, Message message) {
+		replies.accept(sender, message.as(MessageKind.ANSWER, topic));
+	}
+
+	private void refuse(S sender, Message message) {
+		replies.accept(sender, message.as(MessageKind.REFUSAL, topic));
+	}
+
+	private void sheet(S sender, Message message) {
+		replies.accept(sender, message.as(MessageKind.SHEET));
 	}
 
 	private enum Change {
@@ -256,6 +277,7 @@ public final class ExtensionCommands<S> {
 		};
 		private Executor changes = Runnable::run;
 		private String keys;
+		private @Nullable String topic;
 
 		private Builder(CommandManager<S> manager, Supplier<Extensions> extensions, String root, String kind) {
 			this.manager = manager;
@@ -292,13 +314,26 @@ public final class ExtensionCommands<S> {
 
 		/**
 		 * Gives the prefix of every answer's translation key, ending with a dot; {@code <root>.<kind>.} when it is not
-		 * set, such as {@code arbor.module.}, so the list's header is {@code arbor.module.list.header}.
+		 * set, such as {@code arbor.module.}, so the list is {@code arbor.module.list.body}.
 		 *
 		 * @param keys the prefix
 		 * @return this builder
 		 */
 		public @NotNull Builder<S> keys(@NotNull String keys) {
 			this.keys = keys;
+
+			return this;
+		}
+
+		/**
+		 * Gives the key of the text that says what the answers are about, such as {@code arbor.topic.server}; the
+		 * {@link #keys prefix} followed by {@code topic} when it is not set.
+		 *
+		 * @param topic the key
+		 * @return this builder
+		 */
+		public @NotNull Builder<S> topic(@NotNull String topic) {
+			this.topic = topic;
 
 			return this;
 		}
