@@ -11,7 +11,7 @@ lombok = "1.18.42"
 
 # general
 attache = "2.0.0-dev.13+89523b1"
-configura = "2.1.0"
+configura = "3.0.0"
 guice = "7.0.0"
 spring = "7.1.1"
 # Commandant 2 on Keystone 2: the development build of its dev, whose modules ship packages of their own, until 2.0.0 is released
