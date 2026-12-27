@@ -7,7 +7,7 @@ Chassis asks the platform three things: its name and its version, for descriptor
 
 | Artifact | Platform | Name | Version | A descriptor's `peers` are | Their classes |
 | --- | --- | --- | --- | --- | --- |
-| `platform-neoforge` | NeoForge | `neoforge` | the game's, such as `1.21.1` | mod ids | in the host's loader; [exported](#exporting-another-mods-api) |
+| `platform-neoforge` | NeoForge | `neoforge` | the game's, such as `1.21.1` | mod ids | the packages an extension names, from the host's loader |
 | `platform-bukkit` | Bukkit, Spigot, Paper and Folia | `bukkit`, `spigot`, `paper` or `folia` | the game's, such as `1.21.4` | plugin names | the packages an extension names, from the plugin's loader |
 | `platform-velocity` | Velocity 3 and 4 | `velocity` | the proxy's, such as `3.4.0` | plugin ids | the packages an extension names, from the plugin's loader |
 
@@ -51,20 +51,7 @@ HostOptions options = HostOptions.builder()
 - Its name is `neoforge` and its version is the game's.
 - A descriptor's `peers` are mod ids: `{id: luckperms}` waits until NeoForge reports the mod `luckperms` as loaded, and a range is compared with the mod's version.
 - NeoForge loads every mod before the server starts, so an extension never waits for a mod that comes later. One that waits for a mod which is not installed keeps waiting until the server restarts with the mod.
-
-### Exporting another mod's API
-
-NeoForge puts the classes of every mod into one class loader, the host mod's own included. A host lets its extensions use another mod's API by naming that API's packages in its export layer, over its own loader:
-
-```java
-new ExportLayer(ExampleMod.class.getClassLoader(), List.of(
-        "me.whereareiam.chassis",
-        "com.example.host.api",
-        "net.luckperms.api"
-));
-```
-
-An extension that uses such an API should name the mod in `peers`, so it waits instead of failing when the mod is missing. A mod brings no class loader of its own, so `packages` in its entry adds no classes.
+- An extension sees the [packages it names](../class-loading/index.md#packages-of-peers) of a mod. NeoForge puts the classes of every mod into one class loader, the host mod's own included, so they come from the loader of the host's `ExportLayer`; the host exports nothing for them.
 
 ## Bukkit, Spigot, Paper and Folia
 
