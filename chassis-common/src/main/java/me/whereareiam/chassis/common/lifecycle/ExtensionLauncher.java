@@ -22,6 +22,7 @@ import org.jetbrains.annotations.Nullable;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.function.Function;
 
 /**
@@ -179,14 +180,15 @@ public final class ExtensionLauncher<C extends ExtensionContext, F> {
 		}
 	}
 
-	// The packages the extension names of each loaded peer that has a class loader of its own.
+	// The packages the extension names of each loaded peer, from the peer's own class loader, or from the host's where the
+	// platform keeps every peer's classes in that one.
 	private List<ExtensionClassLoader.PeerPackages> peers(ExtensionDescriptor descriptor) {
 		List<ExtensionClassLoader.PeerPackages> peers = new ArrayList<>();
 		for (ExtensionDescriptor.PeerDependency peer : descriptor.getPeers()) {
 			if (peer.getPackages().isEmpty()) continue;
 
 			settings.platform().peer(peer.getId())
-					.map(PlatformPeer::getClassLoader)
+					.map(loaded -> Objects.requireNonNullElseGet(loaded.getClassLoader(), settings.exportLayer()::host))
 					.ifPresent(classLoader -> peers.add(new ExtensionClassLoader.PeerPackages(classLoader, peer.getPackages())));
 		}
 

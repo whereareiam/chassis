@@ -462,6 +462,25 @@ class ChassisHostTest {
 	}
 
 	@Test
+	void thePackagesOfAPeerWithoutALoaderOfItsOwnComeFromTheHostsLoader() throws Exception {
+		peers.put("peer", PlatformPeer.builder().id("peer").version("2.1.0").build());
+		ExtensionJar.of(DESCRIPTOR, """
+				id: peer-user
+				version: 1.0.0
+				main: org.example.peeruser.PeerUserModule
+				peers:
+				  - id: peer
+				    packages: [org.example.peer]
+				""").with(PeerUserModule.class).write(folder.resolve("modules/peer-user.jar"));
+
+		start();
+
+		assertEquals(ExtensionState.ENABLED, state("peer-user"));
+		assertEquals(PeerApi.NAME + " from " + PeerApi.class.getClassLoader().getName(), System.getProperty("chassis.test.peeruser.saw"));
+		assertEquals("false", System.getProperty("chassis.test.peeruser.internal"));
+	}
+
+	@Test
 	void anExtensionWaitsForAPeerInAVersionItAccepts() throws Exception {
 		peers.put("luckperms", PlatformPeer.builder().id("luckperms").version("5.4.1").build());
 		peers.put("odd", PlatformPeer.builder().id("odd").version("build 7").build());

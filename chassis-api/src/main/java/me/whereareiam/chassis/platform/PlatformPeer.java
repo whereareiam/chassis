@@ -25,7 +25,7 @@ public final class PlatformPeer {
 	private final @Nullable String version;
 	/**
 	 * The loader of its classes, where the extensions that name its packages load those packages from; {@code null}
-	 * on platforms where every peer shares the host's loader, such as NeoForge.
+	 * on platforms where every peer shares the host's loader, such as NeoForge: the packages come from that one then.
 	 */
 	@ToString.Exclude
 	private final @Nullable ClassLoader classLoader;

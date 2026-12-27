@@ -39,6 +39,15 @@ public final class ExportLayer extends ClassLoader {
 	}
 
 	/**
+	 * Returns the loader the exported packages come from.
+	 *
+	 * @return the host's loader
+	 */
+	public @NotNull ClassLoader host() {
+		return host;
+	}
+
+	/**
 	 * Returns the exported packages.
 	 *
 	 * @return the packages, as given

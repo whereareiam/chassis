@@ -14,8 +14,8 @@ import java.util.Optional;
  * descriptor's {@code peers} are mod ids. NeoForge loads
  * every mod before the server starts, so an extension never waits for a mod that comes later.
  *
- * <p>Every mod's classes are in one loader on NeoForge, so a host exports another mod's API to its extensions by naming
- * that API's packages in its export layer, over its own loader.</p>
+ * <p>Every mod's classes are in one loader on NeoForge, the host's own, so the packages an extension names of a mod come
+ * from there.</p>
  */
 public final class NeoForgePlatform implements Platform {
 	// The game is a mod of its own to NeoForge. FMLLoader, which also knows the version, is not the same on every NeoForge.

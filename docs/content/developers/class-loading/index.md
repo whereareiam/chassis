@@ -33,7 +33,7 @@ Leave everything else out. A library the host uses internally stays invisible to
 An extension's loader looks for a class in this order:
 
 1. the export layer: the JDK and the exported packages;
-2. the [packages it names of the platform's peers](#packages-of-peers), from each peer's own class loader;
+2. the [packages it names of the platform's peers](#packages-of-peers), from each peer's own class loader, or the host's where the peers share it;
 3. the packages the extensions it depends on export, and those that their own dependencies export in turn;
 4. the extension's own jar, then the jars a preparation added.
 
@@ -155,7 +155,7 @@ Without `loads`, a host shares nothing.
 
 ## Packages of peers
 
-A peer is what the platform loads beside the host, such as a Bukkit or Velocity plugin or a NeoForge mod. On platforms where each peer has a class loader of its own, such as Bukkit and Velocity, an extension uses a peer's API by naming its packages under `packages` in the peer's entry, each with its subpackages:
+A peer is what the platform loads beside the host, such as a Bukkit or Velocity plugin or a NeoForge mod. An extension uses a peer's API by naming its packages under `packages` in the peer's entry, each with its subpackages:
 
 ```yaml
 peers:
@@ -174,7 +174,7 @@ LuckPerms luckPerms = LuckPermsProvider.get();
 - Nothing else of the peer is visible: not its other packages and not the libraries it shades, so an extension never binds to a peer's internals by accident.
 - An entry without `packages` only makes the extension wait for the peer.
 
-The host needs no dependency on the peer. On NeoForge every mod shares the host's loader, so there a host [exports a mod's API](../platforms/index.md#exporting-another-mods-api) instead.
+The host needs no dependency on the peer, and need not know it. On NeoForge every mod shares the host's loader, so the packages come from there: name only packages of the mod itself, as the loader holds those of every other mod too.
 
 ## Types both sides see
 
